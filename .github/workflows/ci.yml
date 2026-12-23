@@ -44,10 +44,10 @@ jobs:
       - name: Lint
         run: npx eslint src test --ext .ts
 
-      # Both suites are fully offline: test/mock-services.js replaces Scryfall,
-      # Gmail and Discord with local fakes, so no secrets are needed and nothing
-      # here can send a real notification. test/ledger.test.ts covers the
-      # delivery ledger's rules directly; test/regression.sh drives the whole
-      # notifier through the artifact hand-off that #8, #10 and #11 lived in
+      # Every suite is fully offline: Scryfall, Gmail, and Discord are replaced
+      # with local fakes, so no secrets are needed and nothing here can send a
+      # real notification. The test/*.test.ts files cover the source modules;
+      # test/regression.sh drives the whole notifier through the artifact
+      # hand-off that #8, #10 and #11 lived in
       - name: Test
         run: npm test

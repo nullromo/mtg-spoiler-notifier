@@ -4,13 +4,14 @@
 # notified when nothing went out) and issue #11 (a card is recorded as
 # notified when it went out to some destinations but not others).
 #
-# The rules the ledger applies are unit-tested directly in test/ledger.test.ts.
-# What this suite covers is the part no unit test can reach: the interaction
-# between a mid-run crash, the process exit code, and the GitHub Actions
-# artifact hand-off, which is where all three bugs actually lived. So the seam
-# used here is the process boundary — run the whole notifier against fake
-# services (test/mock-services.js) and assert on which notifications actually
-# went out versus which ones the results file claims went out.
+# The rules the ledger applies are unit-tested directly in
+# test/deliveryLedger.test.ts. What this suite covers is the part no unit test
+# can reach: the interaction between a mid-run crash, the process exit code, and
+# the GitHub Actions artifact hand-off, which is where all three bugs actually
+# lived. So the seam used here is the process boundary — run the whole notifier
+# against fake services (test/mock-services.js) and assert on which
+# notifications actually went out versus which ones the results file claims went
+# out.
 #
 # Each scenario() chains N runs and reproduces the artifact hand-off from
 # .github/workflows/main-runner.yml: results.json becomes the next run's
@@ -489,7 +490,7 @@ legacy_ledger_migrates_without_backfill() {
 # text with a single picture, and nothing but a whole run drives that wiring:
 # one image file per face, one attachment per face, and a distinct content ID
 # for each so the HTML can reference them. The rendering itself is covered
-# directly in test/presentation.test.ts; what is proved here is that a card
+# directly in test/cardPresentation.test.ts; what is proved here is that a card
 # with two faces still reaches every destination exactly once.
 # ---------------------------------------------------------------------------
 two_faced_card_is_delivered_whole() {
