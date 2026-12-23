@@ -24,8 +24,9 @@ whether anybody was notified — a card can be known and delivered to nobody.
 _Avoid_: Reported, sent, recorded, remembered
 
 **Destination**:
-One place a notification can be delivered: a single e-mail recipient, or a
-single Discord server. Never e-mail or Discord as a whole.
+One place a notification can be delivered: a single e-mail recipient, a single
+Discord server, or the site. Never e-mail or Discord as a whole. The site is one
+destination no matter how many accounts it has.
 _Avoid_: Subscriber, channel, recipient list
 
 **Delivery**:
@@ -83,3 +84,78 @@ flattening them into one line put the back face's text under the front face's
 picture. Faces do not correspond one-to-one with images: a split card prints
 both of its faces on a single one.
 _Avoid_: Side, half, mode
+
+### The site
+
+The planned website where people review new cards and keep their decks. It
+receives cards from the notifier and does not look for them itself.
+
+**Site**:
+The website as a whole. To the notifier it is a single destination; everything
+that happens to a card after that is the site's concern.
+_Avoid_: App, platform, service
+
+**Inbox**:
+One account's new cards that are still waiting for a review. It is not a record
+of deliveries: a card can be delivered to the site and already be gone from
+every inbox.
+_Avoid_: Feed, queue, notifications
+
+**Spam**:
+The second inbox, holding new cards of kinds that are recognizably not for
+ordinary decks: playtest cards, planechase cards, Alchemy cards, and
+placeholders. Only a kind that can be recognized with certainty goes here;
+anything doubtful goes to the inbox.
+_Avoid_: Filtered, hidden, set aside, junk
+
+**Placeholder**:
+A card name that is entirely in quotation marks, given to a preview until its
+real name is known. The real name arrives later as a different card.
+_Avoid_: Temporary name, joke name
+
+**Review**:
+Deciding what happens to one card in an inbox. A review ends with the card being
+filed or dismissed, and either one removes it from the inbox.
+_Avoid_: Triage, process, read
+
+**File**:
+To make a card a candidate in one or more decks during a review.
+_Avoid_: Assign, tag, add
+
+**Dismiss**:
+To end a review without filing the card anywhere.
+_Avoid_: Delete, reject, archive
+
+**Deck**:
+A named list of cards arranged in sections, together with its candidates and its
+primer. Every deck is public, and only its owner can edit it.
+_Avoid_: Deck list, list
+
+**Section**:
+A group of cards within a deck, defined and labeled by its owner, such as lands
+or ramp. Candidates are not a section, because sections hold what is in the
+deck.
+_Avoid_: Category, tag, board
+
+**Candidate**:
+A card filed under a deck that its owner has not decided on yet. It is shown
+with the deck but is not part of it, and it stays until the owner moves it into
+a section or removes it.
+_Avoid_: Maybe, considering, sideboard, suggestion
+
+**Commander**:
+The card a deck's owner has registered as leading it, if any. Any card can be
+one, because the site does not judge decks by Magic's rules.
+_Avoid_: General, leader
+
+**Color identity**:
+For a card, the colors Scryfall says it belongs to. For a deck, the colors its
+owner has registered, which may be none at all. A card fits a deck when the deck
+has every color of the card, and a deck with nothing registered fits every card.
+Colorless is a registered color identity, and it is not the same as having none
+registered.
+_Avoid_: Colors, color
+
+**Primer**:
+What a deck's owner has written about it, for anybody who opens the deck.
+_Avoid_: Description, notes, guide
