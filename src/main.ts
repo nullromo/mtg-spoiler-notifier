@@ -3,9 +3,8 @@ import axios from 'axios';
 import yargs from 'yargs';
 import type { CardToSend } from './cardPresentation';
 import {
-    finishDiscordContent,
     makeAttachments,
-    makeDiscordContent,
+    makeDiscordMessage,
     makeEmailHTML,
     makeSubject,
 } from './cardPresentation';
@@ -89,16 +88,21 @@ const sendDiscordMessage = async (
     discordServer: DiscordServer,
     card: CardToSend,
 ) => {
-    const embeds = card.imageWebURIs.map((path) => {
-        return { image: { url: path } };
+    const { files, payload } = makeDiscordMessage(
+        card,
+        discordServer.emojiDictionary,
+    );
+    const form = new FormData();
+    // Discord reads the message before the files, so this part goes first
+    form.append('payload_json', JSON.stringify(payload));
+    files.forEach((file, index) => {
+        form.append(
+            `files[${index}]`,
+            new Blob([fs.readFileSync(file.path)], { type: 'image/png' }),
+            file.filename,
+        );
     });
-    await axios.post(discordServer.webhookURI, {
-        content: finishDiscordContent(
-            makeDiscordContent(card),
-            discordServer.emojiDictionary,
-        ),
-        embeds,
-    });
+    await axios.post(discordServer.webhookURI, form);
 };
 
 // NOTE: e-mail recipients come first on purpose. Gmail has a daily sending

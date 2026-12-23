@@ -1,8 +1,20 @@
 import axios from 'axios';
 import { Util } from './util';
 
-// Scryfall asks users to delay 100ms between requests
-const SCRYFALL_API_DELAY = 100;
+// Scryfall limits how often each kind of request may be made, and going over
+// gets the caller locked out. Card lookups are allowed twice a second and
+// everything else ten times a second:
+// https://scryfall.com/docs/api/rate-limits
+const CARD_LOOKUP_DELAY = 500;
+const DEFAULT_DELAY = 100;
+
+// Scryfall requires every request, image downloads included, to say which
+// application is asking and what it accepts, and asks that the HTTP library not
+// be left to choose the User-Agent
+const SCRYFALL_HEADERS = {
+    Accept: '*/*',
+    'User-Agent': 'mtg-spoiler-notifier/1.0',
+};
 
 // incomplete type for one printed side of a Scryfall card. A single-faced
 // card carries all of this at the top level and has no card_faces at all, so
@@ -47,7 +59,6 @@ export type Face = {
 // stored — the ledger holds card names, not card detail
 export type CardDetail = {
     faces: Face[];
-    imageWebURIs: string[];
     name: string;
     rarity?: string;
     scryfallURI?: string;
@@ -81,8 +92,11 @@ const readFaces = (card: ScryfallCard): Face[] => {
 
 // The card's images. These deliberately do not promise to line up one-to-one
 // with the faces: a transform card carries one image per face, but a split
-// card prints both of its faces on a single top-level image
-const readImageWebURIs = (card: ScryfallCard): string[] => {
+// card prints both of its faces on a single top-level image.
+//
+// The PNG is the largest version Scryfall has. It may be downloaded but not
+// linked to, so these addresses must not reach anything a subscriber opens
+const readImageURIs = (card: ScryfallCard): string[] => {
     if (card.image_uris !== undefined) {
         return [card.image_uris.png];
     }
@@ -103,9 +117,11 @@ class ScryfallToolsClass {
 
     // get a list of all card names in the database
     public readonly getCardCatalog = async () => {
-        await Util.delay(SCRYFALL_API_DELAY);
+        await Util.delay(DEFAULT_DELAY);
         return axios
-            .get('https://api.scryfall.com/catalog/card-names')
+            .get('https://api.scryfall.com/catalog/card-names', {
+                headers: SCRYFALL_HEADERS,
+            })
             .then((result) => {
                 return (
                     result.data as {
@@ -124,26 +140,29 @@ class ScryfallToolsClass {
     public readonly getCard = async (
         name: string,
     ): Promise<{ card: CardDetail; images: string[] }> => {
-        await Util.delay(SCRYFALL_API_DELAY);
+        await Util.delay(CARD_LOOKUP_DELAY);
         const response: { data: ScryfallCard } = await axios.get(
             `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(
                 name,
             )}`,
+            { headers: SCRYFALL_HEADERS },
         );
         // the catalog name is the card's identity everywhere else in this
         // project, so it stays the name here too rather than whatever the
         // response happens to call it
         const card: CardDetail = {
             faces: readFaces(response.data),
-            imageWebURIs: readImageWebURIs(response.data),
             name,
             rarity: response.data.rarity,
             scryfallURI: response.data.scryfall_uri,
         };
-        await Util.delay(SCRYFALL_API_DELAY);
+        await Util.delay(DEFAULT_DELAY);
         const images = await Promise.all(
-            card.imageWebURIs.map(async (uri) => {
-                return axios.get<string>(uri, { responseType: 'arraybuffer' });
+            readImageURIs(response.data).map(async (uri) => {
+                return axios.get<string>(uri, {
+                    headers: SCRYFALL_HEADERS,
+                    responseType: 'arraybuffer',
+                });
             }),
         );
         return {

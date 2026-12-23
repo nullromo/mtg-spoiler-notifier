@@ -10,14 +10,18 @@ import { run, section, test } from './harness';
 // Everything the module does to the outside world, in order. Scryfall is
 // replaced by `respond`, and waiting is recorded instead of done
 let events: string[] = [];
+let headersSent: Array<Record<string, string> | undefined> = [];
 let respond: (url: string) => unknown = () => {
     return {};
 };
 
+type GetOptions = { headers?: Record<string, string>; responseType?: string };
+
 Object.assign(axios, {
     // async so that a throw from `respond` becomes a rejection, as in axios
     // eslint-disable-next-line @typescript-eslint/require-await
-    get: async (url: string, options?: { responseType?: string }) => {
+    get: async (url: string, options?: GetOptions) => {
+        headersSent.push(options?.headers);
         events.push(
             `GET ${url}${
                 options?.responseType === undefined
@@ -122,13 +126,13 @@ test('a transform card has its own text and picture on each face', async () => {
 });
 
 test('a split card has two faces on one picture', async () => {
-    const { card } = await getCard('Fire // Ice', {
+    const { card, images } = await getCard('Fire // Ice', {
         card_faces: [{ name: 'Fire' }, { name: 'Ice' }],
         image_uris: image('fire-ice'),
     });
     assert.strictEqual(card.faces.length, 2);
-    assert.deepStrictEqual(card.imageWebURIs, [
-        'https://cards.example/fire-ice.png',
+    assert.deepStrictEqual(images, [
+        'bytes of https://cards.example/fire-ice.png',
     ]);
 });
 
@@ -145,10 +149,21 @@ test('the catalog name stays the name, no matter what comes back', async () => {
     assert.strictEqual(card.name, 'Alpha');
 });
 
+test('every request says who is asking and what it accepts', async () => {
+    headersSent = [];
+    await ScryfallTools.getCardCatalog();
+    await getCard('Alpha', { image_uris: image('alpha') });
+    assert.strictEqual(headersSent.length, 3);
+    headersSent.forEach((headers) => {
+        assert.match(headers?.['User-Agent'] ?? '', /^mtg-spoiler-notifier\//);
+        assert.ok((headers?.Accept ?? '') !== '');
+    });
+});
+
 test('the name is escaped, and every request waits its turn', async () => {
     await getCard('Fire // Ice?', { image_uris: image('a') });
     assert.deepStrictEqual(events, [
-        'wait 100',
+        'wait 500',
         'GET https://api.scryfall.com/cards/named?exact=Fire%20%2F%2F%20Ice%3F',
         'wait 100',
         'GET https://cards.example/a.png as arraybuffer',
