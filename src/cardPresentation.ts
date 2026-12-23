@@ -384,3 +384,38 @@ export const finishDiscordContent = (
         ? `${substituted.slice(0, DISCORD_CONTENT_LIMIT - 1)}…`
         : substituted;
 };
+
+// one image that travels with a Discord message, and where it is on disk
+export type DiscordFile = {
+    filename: string;
+    path: string;
+};
+
+// Everything one Discord message is made of. The images are uploaded with it
+// and each embed points at an upload, because Scryfall does not allow its
+// full-size images to be linked to. The uploads are numbered rather than named
+// after the card: Discord rewrites a filename that has spaces or punctuation
+// in it, and an embed pointing at the old one shows nothing
+export const makeDiscordMessage = (
+    card: CardToSend,
+    emojiDictionary: EmojiDictionary,
+) => {
+    const files = card.imagePaths.map((path, index): DiscordFile => {
+        return { filename: `card${index + 1}.png`, path };
+    });
+    return {
+        files,
+        payload: {
+            attachments: files.map((file, index) => {
+                return { filename: file.filename, id: index };
+            }),
+            content: finishDiscordContent(
+                makeDiscordContent(card),
+                emojiDictionary,
+            ),
+            embeds: files.map((file) => {
+                return { image: { url: `attachment://${file.filename}` } };
+            }),
+        },
+    };
+};

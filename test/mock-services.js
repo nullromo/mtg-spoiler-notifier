@@ -65,7 +65,13 @@ global.setTimeout = (callback, ms, ...rest) => {
 // PNG magic bytes; main.ts only ever writes these straight to disk
 const FAKE_PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 
-axios.get = async (url) => {
+axios.get = async (url, options) => {
+    // Scryfall requires every request to identify the application, and that
+    // holds for its images too
+    if (!/^mtg-spoiler-notifier\//.test(options?.headers?.['User-Agent'])) {
+        throw new Error(`No User-Agent on GET ${url}`);
+    }
+
     if (url.includes('/catalog/card-names')) {
         return {
             data: {
@@ -167,8 +173,29 @@ axios.post = async (url, body) => {
         error.response = { data: {}, status: 500 };
         throw error;
     }
+    const payload = JSON.parse(body.get('payload_json'));
+    const uploads = [...body.values()].filter((value) => {
+        return typeof value !== 'string';
+    });
+    // Discord accepts an embed whose image was not uploaded and shows a message
+    // with no picture, so a mismatch has to be caught here
+    const uploaded = uploads.map((file) => {
+        return `attachment://${file.name}`;
+    });
+    const shown = payload.embeds.map((embed) => {
+        return embed.image.url;
+    });
+    if (JSON.stringify(uploaded) !== JSON.stringify(shown)) {
+        throw new Error(`Uploaded ${uploaded} but the embeds show ${shown}`);
+    }
+    for (const file of uploads) {
+        // eslint-disable-next-line no-await-in-loop
+        if (!Buffer.from(await file.arrayBuffer()).equals(FAKE_PNG)) {
+            throw new Error(`${file.name} is not the image that was saved`);
+        }
+    }
     // the first line of a Discord message is the same subject the e-mail uses
-    logDelivery(`discord:${url}`, String(body.content).split('\n')[0]);
+    logDelivery(`discord:${url}`, String(payload.content).split('\n')[0]);
     return { data: {} };
 };
 

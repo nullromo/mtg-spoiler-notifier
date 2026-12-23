@@ -21,6 +21,7 @@ import {
     formatStats,
     makeAttachments,
     makeDiscordContent,
+    makeDiscordMessage,
     makeEmailHTML,
     makeSubject,
 } from '../src/cardPresentation';
@@ -54,7 +55,6 @@ const card = (overrides: Partial<CardToSend>): CardToSend => {
     return {
         faces: [face({})],
         imagePaths: ['images/Alpha.png'],
-        imageWebURIs: ['https://cards.example/alpha.png'],
         name: 'Alpha',
         rarity: 'rare',
         scryfallURI: 'https://scryfall.example/alpha',
@@ -84,7 +84,6 @@ const twoFaced = (): CardToSend => {
             }),
         ],
         imagePaths: ['images/Alpha.png', 'images/Alpha_face2.png'],
-        imageWebURIs: ['https://cards.example/1.png', '.../2.png'],
         name: 'Delver of Secrets // Insectile Aberration',
         rarity: 'uncommon',
     });
@@ -417,6 +416,42 @@ test('the limit is measured after substitution, not before', () => {
     const content = '{R}'.repeat(400);
     assert.ok(content.length < 2000);
     assert.strictEqual(finishDiscordContent(content, emoji).length, 2000);
+});
+
+// ---------------------------------------------------------------------------
+section('makeDiscordMessage: the text and the pictures that go with it');
+
+test('each picture is uploaded once and shown once', () => {
+    const { files, payload } = makeDiscordMessage(twoFaced(), {});
+    assert.deepStrictEqual(files, [
+        { filename: 'card1.png', path: 'images/Alpha.png' },
+        { filename: 'card2.png', path: 'images/Alpha_face2.png' },
+    ]);
+    assert.deepStrictEqual(payload.attachments, [
+        { filename: 'card1.png', id: 0 },
+        { filename: 'card2.png', id: 1 },
+    ]);
+    assert.deepStrictEqual(payload.embeds, [
+        { image: { url: 'attachment://card1.png' } },
+        { image: { url: 'attachment://card2.png' } },
+    ]);
+});
+
+test('a card with no picture yet is only text', () => {
+    const { files, payload } = makeDiscordMessage(card({ imagePaths: [] }), {});
+    assert.deepStrictEqual(files, []);
+    assert.deepStrictEqual(payload.attachments, []);
+    assert.deepStrictEqual(payload.embeds, []);
+    assert.ok(payload.content.includes('Alpha'), payload.content);
+});
+
+test('mana symbols become the emoji of the server it is for', () => {
+    const { payload } = makeDiscordMessage(
+        card({ faces: [face({ manaCost: '{G}' })] }),
+        { G: '<:manag:1>' },
+    );
+    assert.ok(payload.content.includes('<:manag:1>'), payload.content);
+    assert.ok(!payload.content.includes('{G}'), payload.content);
 });
 
 run('cardPresentation');
