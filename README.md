@@ -33,8 +33,10 @@ Keeping those apart is the whole point. A card leaves a destination's
 outstanding list only when that destination confirms delivery, so one broken
 Discord webhook cannot make a card look reported to everybody, and one failing
 e-mail address cannot cause the card to be re-sent to everybody who already got
-it. See [ADR 0001](./docs/adr/0001-per-destination-delivery-tracking.md) for
-why it is shaped this way, and [CONTEXT.md](./CONTEXT.md) for the vocabulary.
+it. See
+[ADR 0001](./.claude/docs/adr/0001-per-destination-delivery-tracking.md) for why
+it is shaped this way, and [CONTEXT.md](./.claude/CONTEXT.md) for the
+vocabulary.
 
 Adding a destination never backfills it: somebody new is treated as caught up,
 not owed the entire back catalogue.

@@ -4,8 +4,8 @@
 // the whole notifier against fake services and grepping its output, which is
 // the right tool for proving "across real runs, nothing is lost or duplicated"
 // and the wrong one for "a card evicted while still owed also leaves `known`".
-// The two suites are complements: this one covers the rules, that one covers
-// the artifact hand-off those rules ride on.
+// This file covers the rules; that script covers the artifact hand-off those
+// rules ride on.
 
 import assert from 'assert';
 import type { Ledger, RunStats } from '../src/deliveryLedger';
@@ -16,37 +16,13 @@ import {
     STALL_TIMEOUT_MS,
     UNFETCHABLE_GRACE_MS,
 } from '../src/deliveryLedger';
-import { Util } from '../src/util';
+import { run, section, test } from './harness';
 
 const NOW = new Date('2026-08-01T12:00:00.000Z');
 const EMAIL = 'email:someone***AT***example.com';
 const QUOYLES = 'discord:quoyles-quarters';
 const EAST_BAY = 'discord:east-bay-magic';
 const ACTIVE = [EMAIL, QUOYLES, EAST_BAY];
-
-let failures = 0;
-
-const test = (name: string, body: () => void) => {
-    try {
-        body();
-        console.log(`  [32mPASS[0m ${name}`);
-    } catch (error) {
-        failures += 1;
-        console.log(`  [31mFAIL[0m ${name}`);
-        console.log(
-            String(error)
-                .split('\n')
-                .map((line) => {
-                    return `        ${line}`;
-                })
-                .join('\n'),
-        );
-    }
-};
-
-const section = (name: string) => {
-    console.log(`\n${name}`);
-};
 
 const loaded = (contents: string): Ledger => {
     const load = DeliveryLedger.parse(contents);
@@ -160,6 +136,23 @@ test('rejects a lastDeliveredAt that is not a timestamp', () => {
     );
 });
 
+test('rejects a ledger with a section missing or of the wrong type', () => {
+    // each one is a different way for the artifact to be damaged, and any of
+    // them loading as "nothing owed" would silently discard deliveries
+    const valid = { known: [], lastDeliveredAt: {}, outstanding: {} };
+    assert.strictEqual(unreadable(JSON.stringify(valid)), 'loaded');
+    [
+        { ...valid, outstanding: undefined },
+        { ...valid, outstanding: [] },
+        { ...valid, lastDeliveredAt: undefined },
+        { ...valid, lastDeliveredAt: 'yesterday' },
+        { ...valid, unfetchableSince: [] },
+    ].forEach((damaged) => {
+        const contents = JSON.stringify(damaged);
+        assert.strictEqual(unreadable(contents), 'unreadable', contents);
+    });
+});
+
 test('serialize round-trips and preserves queue order', () => {
     const before: Ledger = {
         known: ['Alpha', 'Bravo', 'Charlie'],
@@ -181,7 +174,12 @@ section('ensureDestinations: arrivals start caught up');
 
 test('a destination the ledger has never seen is owed nothing', () => {
     const ledger = DeliveryLedger.ensureDestinations(
-        { known: ['Alpha', 'Bravo'], lastDeliveredAt: {}, outstanding: {}, unfetchableSince: {} },
+        {
+            known: ['Alpha', 'Bravo'],
+            lastDeliveredAt: {},
+            outstanding: {},
+            unfetchableSince: {},
+        },
         ACTIVE,
         NOW,
     );
@@ -261,6 +259,24 @@ test('detection appends, so older cards keep their place in the queue', () => {
         [EMAIL],
     );
     assert.deepStrictEqual(ledger.outstanding[EMAIL], ['Alpha', 'Bravo']);
+});
+
+test('nothing new in the catalog leaves the ledger exactly as it was', () => {
+    const ledger = loaded('["Alpha", "Bravo"]');
+    const detection = DeliveryLedger.detect(ledger, ['Alpha'], ACTIVE);
+    assert.deepStrictEqual(detection.detected, []);
+    assert.deepStrictEqual(detection.ledger, ledger);
+});
+
+test('a bootstrap records the whole catalog and owes it to nobody', () => {
+    const ledger = DeliveryLedger.adoptCatalog(['Bravo', 'Alpha'], ACTIVE, NOW);
+    assert.deepStrictEqual(ledger.known, ['Alpha', 'Bravo']);
+    assert.deepStrictEqual(DeliveryLedger.queue(ledger, ACTIVE), []);
+    // and the next run sees nothing new, so nothing goes out late either
+    assert.deepStrictEqual(
+        DeliveryLedger.detect(ledger, ['Alpha', 'Bravo'], ACTIVE).detected,
+        [],
+    );
 });
 
 // ---------------------------------------------------------------------------
@@ -367,7 +383,12 @@ test('delivery removes the card from that destination only', () => {
 
 test('delivery leaves the card known', () => {
     const after = DeliveryLedger.markDelivered(
-        { known: ['Alpha'], lastDeliveredAt: {}, outstanding: {}, unfetchableSince: {} },
+        {
+            known: ['Alpha'],
+            lastDeliveredAt: {},
+            outstanding: {},
+            unfetchableSince: {},
+        },
         'Alpha',
         EMAIL,
         NOW,
@@ -450,6 +471,32 @@ test('a successful fetch clears the clock', () => {
     assert.deepStrictEqual(cleared.unfetchableSince, {});
 });
 
+test("clearing or withdrawing one card leaves other cards' clocks alone", () => {
+    const ledger: Ledger = {
+        known: ['Alpha', 'Gone', 'Wargling'],
+        lastDeliveredAt: {},
+        outstanding: { [EMAIL]: ['Alpha', 'Gone', 'Wargling'] },
+        unfetchableSince: {
+            Alpha: NOW.toISOString(),
+            Gone: NOW.toISOString(),
+            Wargling: NOW.toISOString(),
+        },
+    };
+    const cleared = DeliveryLedger.clearUnfetchable(ledger, 'Alpha');
+    assert.deepStrictEqual(Object.keys(cleared.unfetchableSince), [
+        'Gone',
+        'Wargling',
+    ]);
+    const evicted = DeliveryLedger.evictWithdrawn(
+        cleared,
+        ['Alpha', 'Wargling'],
+        [EMAIL],
+    );
+    assert.deepStrictEqual(Object.keys(evicted.ledger.unfetchableSince), [
+        'Wargling',
+    ]);
+});
+
 test('a withdrawn card takes its clock with it', () => {
     const marked = DeliveryLedger.markUnfetchable(
         {
@@ -461,7 +508,11 @@ test('a withdrawn card takes its clock with it', () => {
         'Gone',
         NOW,
     );
-    const { ledger } = DeliveryLedger.evictWithdrawn(marked, ['Alpha'], [EMAIL]);
+    const { ledger } = DeliveryLedger.evictWithdrawn(
+        marked,
+        ['Alpha'],
+        [EMAIL],
+    );
     // Scryfall restores withdrawn names, and one that comes back is re-detected
     // and starts a fresh clock: the grace period is about the current absence
     assert.deepStrictEqual(ledger.unfetchableSince, {});
@@ -646,73 +697,7 @@ test('a single failed delivery does not fail the run', () => {
 });
 
 // ---------------------------------------------------------------------------
-section('logging: keeping a run readable');
-
-test('an axios failure describes itself in one line', () => {
-    // console.error on one of these printed 353 lines of a 632-line run log,
-    // for a 404 that happens every half hour and is entirely expected
-    const described = Util.describeError({
-        config: { method: 'get', url: 'https://api.scryfall.com/cards/named' },
-        isAxiosError: true,
-        message: 'Request failed with status code 404',
-        response: {
-            data: { details: 'No cards found matching “Wargling”' },
-            status: 404,
-        },
-    });
-    assert.strictEqual(described.split('\n').length, 1);
-    assert.ok(described.includes('404'), described);
-    assert.ok(described.includes('Wargling'), described);
-});
-
-test('an unexpected failure keeps its stack', () => {
-    // the case where a stack is actually worth reading
-    const described = Util.describeError(new Error('something odd'));
-    assert.ok(described.includes('something odd'), described);
-    assert.ok(described.includes('at '), described);
-});
-
-test('a long card list is printed in full, on one line', () => {
-    // no truncation: knowing exactly which cards were detected is the point.
-    // What made this expensive before was util.inspect spreading an array over
-    // a line per entry, not the number of names
-    const names = Array.from({ length: 300 }, (_, index) => {
-        return `Card ${index}`;
-    });
-    const formatted = Util.formatList(names);
-    assert.strictEqual(formatted.split('\n').length, 1);
-    assert.ok(formatted.startsWith('"Card 0", "Card 1",'), formatted);
-    assert.ok(formatted.endsWith('"Card 299"'), formatted);
-});
-
-test('a short card list is printed in full, and an empty one reads as none', () => {
-    assert.strictEqual(
-        Util.formatList(['Alpha', 'Bravo']),
-        '"Alpha", "Bravo"',
-    );
-    assert.strictEqual(Util.formatList([]), 'none');
-});
-
-test('a name with a comma in it is still one name', () => {
-    // three cards, not five: an unquoted list of these read as five names in
-    // the run log, which is the whole reason the quotes are there
-    assert.strictEqual(
-        Util.formatList([
-            'Christine Chapel, Combat Medic',
-            'General Chang, Cold Warrior',
-            'Open Communications',
-        ]),
-        '"Christine Chapel, Combat Medic", "General Chang, Cold Warrior", "Open Communications"',
-    );
-});
-
-test('a name with quotation marks in it survives being quoted', () => {
-    // Unstable printed one, so this is not hypothetical
-    assert.strictEqual(
-        Util.formatList(['"Rumors of My Death . . ."']),
-        '"\\"Rumors of My Death . . .\\""',
-    );
-});
+section('summarize: who is behind, and by how much');
 
 test('the summary names every active destination, even the caught-up ones', () => {
     const lines = DeliveryLedger.summarize(
@@ -766,9 +751,4 @@ test('the summary flags a destination that is no longer subscribed', () => {
     );
 });
 
-console.log();
-if (failures > 0) {
-    console.log(`${failures} check(s) failed`);
-    process.exit(1);
-}
-console.log('all ledger checks passed');
+run('deliveryLedger');

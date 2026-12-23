@@ -14,7 +14,7 @@
 // recorded as delivered to somebody who did not receive it — and never sent
 // twice to somebody who did.
 //
-// See docs/adr/0001-per-destination-delivery-tracking.md and issue #11.
+// See .claude/docs/adr/0001-per-destination-delivery-tracking.md and issue #11.
 
 import { Util } from './util';
 

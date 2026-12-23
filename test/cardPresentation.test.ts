@@ -7,9 +7,9 @@
 // Scryfall has no rarity for, a face with no name. Each is one object literal
 // here and a fetch-and-send round trip anywhere else.
 //
-// The three suites are complements: this one covers what a notification says,
-// test/ledger.test.ts covers the rules deciding who is owed it, and
-// test/regression.sh covers the artifact hand-off those rules ride on.
+// This file covers what a notification says, test/deliveryLedger.test.ts covers
+// the rules deciding who is owed it, and test/regression.sh covers the artifact
+// hand-off those rules ride on.
 
 import assert from 'assert';
 import fs from 'fs';
@@ -25,30 +25,7 @@ import {
     makeSubject,
 } from '../src/cardPresentation';
 import type { Face } from '../src/scryfallTools';
-
-let failures = 0;
-
-const test = (name: string, body: () => void) => {
-    try {
-        body();
-        console.log(`  [32mPASS[0m ${name}`);
-    } catch (error) {
-        failures += 1;
-        console.log(`  [31mFAIL[0m ${name}`);
-        console.log(
-            String(error)
-                .split('\n')
-                .map((line) => {
-                    return `        ${line}`;
-                })
-                .join('\n'),
-        );
-    }
-};
-
-const section = (name: string) => {
-    console.log(`\n${name}`);
-};
+import { run, section, test } from './harness';
 
 const face = (overrides: Partial<Face>): Face => {
     return {
@@ -384,10 +361,7 @@ test('links the name and gives the rarity', () => {
 test('each face carries its own stats here too', () => {
     const content = makeDiscordContent(twoFaced());
     assert.ok(content.includes('**Delver of Secrets**'), content);
-    assert.ok(
-        content.includes('Creature — Human Wizard • {U} • 1/1'),
-        content,
-    );
+    assert.ok(content.includes('Creature — Human Wizard • {U} • 1/1'), content);
     assert.ok(content.includes('Creature — Human Insect • 3/2'), content);
 });
 
@@ -445,9 +419,4 @@ test('the limit is measured after substitution, not before', () => {
     assert.strictEqual(finishDiscordContent(content, emoji).length, 2000);
 });
 
-console.log();
-if (failures > 0) {
-    console.log(`${failures} check(s) failed`);
-    process.exit(1);
-}
-console.log('all presentation checks passed');
+run('cardPresentation');

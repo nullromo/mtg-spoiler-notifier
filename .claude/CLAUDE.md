@@ -1,0 +1,13 @@
+# mtg-spoiler-notifier
+
+Detects new cards uploaded to scryfall.com and sends e-mail updates.
+
+Issues are tracked on GitHub.
+
+## Tests
+
+Keep the code covered: when adding or changing behavior in `src/`, add or update tests in the same change. `src/<name>.ts` is covered by `test/<name>.test.ts`, and `npm run test:unit` picks up every `test/*.test.ts` automatically. `test/regression.sh` covers behavior that spans several runs. `npm test` runs everything.
+
+## Domain docs
+
+Single-context — `.claude/CONTEXT.md` and `.claude/docs/adr/`. See `.claude/docs/agents/domain.md`.
