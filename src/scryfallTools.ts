@@ -137,9 +137,14 @@ class ScryfallToolsClass {
     // Gets the detail and images for a single card by name. Scryfall's own
     // shape stops here: callers get faces, rarity and a page link, and never
     // have to know which of those the API hides inside card_faces
+    //
+    // `source` is the whole answer, for the one caller that stores cards rather
+    // than describing them. The images are large, so they are left out unless
+    // somebody is going to be sent them
     public readonly getCard = async (
         name: string,
-    ): Promise<{ card: CardDetail; images: string[] }> => {
+        withImages = true,
+    ): Promise<{ card: CardDetail; images: string[]; source: unknown }> => {
         await Util.delay(CARD_LOOKUP_DELAY);
         const response: { data: ScryfallCard } = await axios.get(
             `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(
@@ -156,6 +161,9 @@ class ScryfallToolsClass {
             rarity: response.data.rarity,
             scryfallURI: response.data.scryfall_uri,
         };
+        if (!withImages) {
+            return { card, images: [], source: response.data };
+        }
         await Util.delay(DEFAULT_DELAY);
         const images = await Promise.all(
             readImageURIs(response.data).map(async (uri) => {
@@ -170,6 +178,7 @@ class ScryfallToolsClass {
             images: images.map((image) => {
                 return image.data;
             }),
+            source: response.data,
         };
     };
 }

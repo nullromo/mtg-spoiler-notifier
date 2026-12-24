@@ -11,6 +11,7 @@
 //   HARNESS_DISCORD_FAILS_ON  substring of a webhook URI whose posts should fail
 //   NOTIFY_LOG                file to append one line per notification sent
 //   HARNESS_ATTACHMENT_LOG    file to append one line of e-mail attachment CIDs
+//   HARNESS_IMAGE_LOG         file to append one line per image downloaded
 //
 // Every delivery is logged as "<destination>|<subject>", one line each, so a
 // scenario can assert not just that a card went out but exactly who received
@@ -38,7 +39,9 @@ const EMAIL_FAILS_ON = process.env.HARNESS_EMAIL_FAILS_ON || '';
 const EMAIL_FAILS_FOR = process.env.HARNESS_EMAIL_FAILS_FOR || '';
 const DISCORD_FAILS_ON = process.env.HARNESS_DISCORD_FAILS_ON || '';
 const NOTIFY_LOG = process.env.NOTIFY_LOG;
+const SITE_DELIVERIES = 'https://site.invalid/api/deliveries';
 const ATTACHMENT_LOG = process.env.HARNESS_ATTACHMENT_LOG || '';
+const IMAGE_LOG = process.env.HARNESS_IMAGE_LOG || '';
 
 // A card whose faces do not collapse into one. Everything else here is a
 // single-faced card with no rarity and no page link, which is the right
@@ -154,14 +157,27 @@ axios.get = async (url, options) => {
     }
 
     if (url.endsWith('.png')) {
+        if (IMAGE_LOG) {
+            fs.appendFileSync(IMAGE_LOG, `${url}\n`);
+        }
         return { data: FAKE_PNG };
     }
 
     throw new Error(`Unexpected GET in test harness: ${url}`);
 };
 
-// discord webhook
-axios.post = async (url, body) => {
+// the site and the Discord webhooks
+axios.post = async (url, body, options) => {
+    if (url === SITE_DELIVERIES) {
+        if (options?.headers?.Authorization !== 'Bearer site-token') {
+            throw new Error('Wrong token for the site');
+        }
+        if (body.card.type_line === undefined) {
+            throw new Error('The site needs the whole Scryfall card');
+        }
+        logDelivery('site', body.name);
+        return { data: { stored: body.name } };
+    }
     if (DISCORD_FAILS_ON && url.includes(DISCORD_FAILS_ON)) {
         // what a webhook looks like when the server is having a bad day. The
         // post used to be fire-and-forget, so this was logged and forgotten

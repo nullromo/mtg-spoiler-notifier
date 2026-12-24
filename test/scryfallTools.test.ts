@@ -177,4 +177,20 @@ test('a failed lookup rejects rather than returning half a card', async () => {
     await assert.rejects(ScryfallTools.getCard('Wargling'), /404/);
 });
 
+test('the whole answer comes along, and the images only if wanted', async () => {
+    const card = { image_uris: image('alpha'), layout: 'normal' };
+    const whole = await getCard('Alpha', card);
+    assert.strictEqual(whole.source, card);
+    assert.strictEqual(whole.images.length, 1);
+
+    events = [];
+    const without = await ScryfallTools.getCard('Alpha', false);
+    assert.strictEqual(without.source, card);
+    assert.deepStrictEqual(without.images, []);
+    assert.deepStrictEqual(events, [
+        'wait 500',
+        'GET https://api.scryfall.com/cards/named?exact=Alpha',
+    ]);
+});
+
 run('scryfallTools');

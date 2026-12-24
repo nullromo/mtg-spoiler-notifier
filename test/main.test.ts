@@ -11,6 +11,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { Ledger } from '../src/deliveryLedger';
+import { DeliveryLedger } from '../src/deliveryLedger';
 import { run, section, test } from './harness';
 
 const REPO = path.resolve(__dirname, '..');
@@ -24,6 +25,8 @@ type Scenario = {
     catalog: string[];
     discordFailsOn?: string;
     known: string[];
+    // what the two settings for the site are, when it is turned on
+    site?: { token: string; url: string };
 };
 
 const names = (count: number) => {
@@ -41,6 +44,7 @@ const runNotifier = (scenario: Scenario) => {
         fs.mkdirSync(inSandbox('images'));
         fs.writeFileSync(inSandbox('images/.gitkeep'), '');
         fs.writeFileSync(inSandbox('notified.txt'), '');
+        fs.writeFileSync(inSandbox('downloaded.txt'), '');
         fs.writeFileSync(
             inSandbox('catalog.json'),
             JSON.stringify(scenario.catalog),
@@ -71,12 +75,15 @@ const runNotifier = (scenario: Scenario) => {
                     HARNESS_BROKEN: JSON.stringify(scenario.broken ?? []),
                     HARNESS_CATALOG: inSandbox('catalog.json'),
                     HARNESS_DISCORD_FAILS_ON: scenario.discordFailsOn ?? '',
+                    HARNESS_IMAGE_LOG: inSandbox('downloaded.txt'),
                     NOTIFY_LOG: inSandbox('notified.txt'),
                     SECRET_EAST_BAY_MAGIC_DISCORD_WEBHOOK:
                         'https://discord.invalid/b',
                     SECRET_GMAIL_APP_PASSWORD: 'test',
                     SECRET_QUOYLES_QUARTERS_DISCORD_WEBHOOK:
                         'https://discord.invalid/a',
+                    SECRET_SITE_TOKEN: scenario.site?.token ?? '',
+                    SITE_URL: scenario.site?.url ?? '',
                     TS_NODE_PROJECT: path.join(REPO, 'tsconfig.json'),
                 },
             },
@@ -90,11 +97,18 @@ const runNotifier = (scenario: Scenario) => {
                     return line.startsWith(`${destination}|`);
                 }).length;
             },
+            downloads: fs
+                .readFileSync(inSandbox('downloaded.txt'), 'utf8')
+                .split('\n')
+                .filter(Boolean).length,
             exitCode: child.status,
             images: fs.readdirSync(inSandbox('images')),
-            ledger: JSON.parse(
-                fs.readFileSync(inSandbox('results.json'), 'utf8'),
-            ) as Ledger,
+            // a run that refuses to start leaves no ledger behind
+            ledger: fs.existsSync(inSandbox('results.json'))
+                ? (JSON.parse(
+                      fs.readFileSync(inSandbox('results.json'), 'utf8'),
+                  ) as Ledger)
+                : DeliveryLedger.empty(),
             output: `${child.stdout}${child.stderr}`,
         };
     } finally {
@@ -156,6 +170,61 @@ test('a destination that keeps failing is skipped without holding up others', ()
         6,
     );
     assert.strictEqual(result.deliveredTo('email:someone@example.com'), 6);
+});
+
+// ---------------------------------------------------------------------------
+section('the site');
+
+const SITE = { token: 'site-token', url: 'https://site.invalid/' };
+
+test('the site gets every card, even past the limit for the others', () => {
+    const result = runNotifier({
+        catalog: ['Old Card', ...names(25)],
+        known: ['Old Card'],
+        site: SITE,
+    });
+    assert.strictEqual(result.exitCode, 0, result.output);
+    assert.strictEqual(result.deliveredTo('site'), 25);
+    assert.strictEqual(result.deliveredTo('email:someone@example.com'), 20);
+    assert.deepStrictEqual(result.ledger.outstanding.site, []);
+    assert.strictEqual(result.ledger.outstanding[EMAIL]?.length, 5);
+    // the cards that only the site was sent did not need their images
+    assert.strictEqual(result.downloads, 20);
+});
+
+test('the site is caught up at first instead of getting every old card', () => {
+    const result = runNotifier({
+        catalog: ['Old Card', 'Older Card', 'New Card'],
+        known: ['Old Card', 'Older Card'],
+        site: SITE,
+    });
+    assert.strictEqual(result.exitCode, 0, result.output);
+    assert.strictEqual(result.deliveredTo('site'), 1);
+});
+
+test('a site that refuses cards stays owed them and holds up nobody', () => {
+    const result = runNotifier({
+        catalog: ['Old Card', ...names(5)],
+        known: ['Old Card'],
+        site: { ...SITE, token: 'wrong' },
+    });
+    assert.strictEqual(result.exitCode, 0, result.output);
+    assert.strictEqual(result.deliveredTo('site'), 0);
+    assert.strictEqual(result.ledger.outstanding.site?.length, 5);
+    assert.strictEqual(result.deliveredTo('email:someone@example.com'), 5);
+    assert.ok(!result.output.includes('Bearer'), 'the token was printed');
+});
+
+test('half of the settings stops the run before anything is recorded', () => {
+    const result = runNotifier({
+        catalog: ['Old Card', 'New Card'],
+        known: ['Old Card'],
+        site: { ...SITE, token: '' },
+    });
+    assert.notStrictEqual(result.exitCode, 0);
+    assert.ok(result.output.includes('have to be set together'));
+    assert.deepStrictEqual(result.ledger, DeliveryLedger.empty());
+    assert.strictEqual(result.deliveredTo('email:someone@example.com'), 0);
 });
 
 // ---------------------------------------------------------------------------
