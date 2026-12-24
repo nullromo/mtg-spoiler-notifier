@@ -1,11 +1,11 @@
 # The site is a destination, not a second detector
 
-The planned website needs every new card, and it could have detected them from
-its server on a reliable timer. Instead the existing GitHub job delivers cards
-to it, and the ledger tracks the site as one more **destination** beside the
-e-mail recipients and Discord servers. This keeps a single definition of "new",
-and it gives the site the guarantee that already exists: a card stays
-outstanding until the site confirms that it has stored it.
+The website needs every new card, and it could have detected them from its
+server on a reliable timer. Instead the existing GitHub job delivers cards to
+it, and the ledger tracks the site as one more **destination** beside the e-mail
+recipients and Discord servers. This keeps a single definition of "new", and it
+gives the site the guarantee that already exists: a card stays outstanding until
+the site confirms that it has stored it.
 
 ## Considered options
 

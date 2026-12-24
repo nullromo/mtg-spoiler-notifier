@@ -11,8 +11,8 @@ When this job runs, it performs the following steps:
 1. Get a list of every card from Scryfall.
 1. Compare it against the ledger to find card names that have never been seen.
    Each new name is recorded as known and becomes owed to every destination —
-   every address in the [recipients list](./recipients.json), and every
-   subscribed Discord channel.
+   every address in the [recipients list](./recipients.json), every subscribed
+   Discord channel, and [the site](#the-site).
 1. Work through what is owed, one card at a time: fetch its details and images
    from Scryfall, then send it to each destination that is still owed it.
 1. Record each delivery the instant that destination confirms it, and save the
@@ -33,9 +33,8 @@ Keeping those apart is the whole point. A card leaves a destination's
 outstanding list only when that destination confirms delivery, so one broken
 Discord webhook cannot make a card look reported to everybody, and one failing
 e-mail address cannot cause the card to be re-sent to everybody who already got
-it. See
-[ADR 0001](./.claude/docs/adr/0001-per-destination-delivery-tracking.md) for why
-it is shaped this way, and [CONTEXT.md](./.claude/CONTEXT.md) for the
+it. See [ADR 0001](./.claude/docs/adr/0001-per-destination-delivery-tracking.md)
+for why it is shaped this way, and [CONTEXT.md](./.claude/CONTEXT.md) for the
 vocabulary.
 
 Adding a destination never backfills it: somebody new is treated as caught up,
@@ -103,6 +102,20 @@ usually pretty good.
 If the card name changes between the initial upload and the official release,
 MTG Spoiler Notifier will re-send that card since it has a new name. MTG Spoiler
 Notifier will not know it's the same card because it has a new name.
+
+## The Site
+
+[`site/`](./site) is a website where people review new cards and keep their
+decks. The notifier sends it every new card, as one more destination in the
+ledger, when both of these are set in the repo's GitHub settings:
+
+- the variable `SITE_URL`, which is the address of the site
+- the secret `SECRET_SITE_TOKEN`, which is the same as the site's
+  `DELIVERY_TOKEN`
+
+The notifier refuses to run with only one of them, because cards found in the
+meantime would not reach the site. See [the site's README](./site/README.md) for
+how it works and how it is deployed.
 
 ## E-mail Credentials
 

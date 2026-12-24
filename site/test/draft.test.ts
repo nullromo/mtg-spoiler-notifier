@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import type { Card, Deck } from '../shared/types.ts';
+import {
+    CANDIDATES,
+    COMMANDER,
+    REMOVE,
+    addCards,
+    addSection,
+    candidateChanges,
+    findDraft,
+    keepDraft,
+    moveCard,
+    moveSection,
+    setQuantity,
+    startDraft,
+} from '../web/pages/draft.ts';
+import { content } from './support.ts';
+
+const card = (name: string): Card => {
+    return {
+        back: null,
+        colors: [],
+        cost: '',
+        front: null,
+        gone: false,
+        name,
+        set: '',
+        text: '',
+        typeLine: '',
+        url: '',
+    };
+};
+
+const deck: Deck = {
+    candidates: ['Shark', 'Ponder'],
+    cards: {},
+    content: content({
+        sections: [
+            {
+                cards: [
+                    { name: 'Island', quantity: 9 },
+                    { name: 'Forest', quantity: 8 },
+                ],
+                id: 's1',
+                name: 'Lands',
+            },
+            { cards: [], id: 's2', name: 'Spells' },
+        ],
+    }),
+    id: 'deck',
+    mine: true,
+    owner: 'ana',
+    savedAt: '',
+    version: 3,
+};
+
+const cardsIn = (draft: ReturnType<typeof startDraft>, id: string) => {
+    return draft.content.sections.find((section) => {
+        return section.id === id;
+    })?.cards;
+};
+
+describe('editing a deck', () => {
+    test('using a candidate takes it off the list, and only that', () => {
+        const draft = moveCard(
+            startDraft(deck),
+            { name: 'Shark', quantity: 1 },
+            CANDIDATES,
+            's2',
+        );
+        assert.deepEqual(cardsIn(draft, 's2'), [
+            { name: 'Shark', quantity: 1 },
+        ]);
+        assert.deepEqual(candidateChanges(draft), {
+            candidatesAdded: [],
+            candidatesRemoved: ['Shark'],
+        });
+    });
+
+    test('putting it back leaves no change', () => {
+        const shark = { name: 'Shark', quantity: 1 };
+        const used = moveCard(startDraft(deck), shark, CANDIDATES, COMMANDER);
+        assert.deepEqual(used.content.commander, [shark]);
+        const back = moveCard(used, shark, COMMANDER, CANDIDATES);
+        assert.deepEqual(candidateChanges(back), {
+            candidatesAdded: [],
+            candidatesRemoved: [],
+        });
+    });
+
+    test('moving a card keeps its quantity, and joins the same card', () => {
+        const island = { name: 'Island', quantity: 9 };
+        let draft = addCards(startDraft(deck), 's2', [card('Island')]);
+        assert.equal(draft.cards.Island?.name, 'Island');
+        draft = moveCard(draft, island, 's1', 's2');
+        assert.deepEqual(cardsIn(draft, 's2'), [
+            { name: 'Island', quantity: 10 },
+        ]);
+        assert.deepEqual(cardsIn(draft, 's1'), [
+            { name: 'Forest', quantity: 8 },
+        ]);
+    });
+
+    test('dropping a card where it already is changes nothing', () => {
+        const draft = startDraft(deck);
+        const island = { name: 'Island', quantity: 9 };
+        assert.equal(moveCard(draft, island, 's1', 's1'), draft);
+    });
+
+    test('a removed card is gone, and a quantity can be set', () => {
+        const forest = { name: 'Forest', quantity: 8 };
+        const draft = setQuantity(
+            moveCard(startDraft(deck), forest, 's1', REMOVE),
+            's1',
+            'Island',
+            4,
+        );
+        assert.deepEqual(cardsIn(draft, 's1'), [
+            { name: 'Island', quantity: 4 },
+        ]);
+    });
+
+    test('sections can be added and moved', () => {
+        const draft = moveSection(addSection(startDraft(deck)), 's3', -1);
+        const order = (current: typeof draft) => {
+            return current.content.sections.map((section) => {
+                return section.id;
+            });
+        };
+        assert.deepEqual(order(draft), ['s1', 's3', 's2']);
+        assert.deepEqual(order(moveSection(draft, 's1', 1)), [
+            's3',
+            's1',
+            's2',
+        ]);
+    });
+
+    test('a draft is kept in the browser, which can refuse to', () => {
+        const stored = new Map<string, string>();
+        const storage = {
+            getItem: (key: string) => {
+                return stored.get(key) ?? null;
+            },
+            removeItem: (key: string) => {
+                stored.delete(key);
+            },
+            setItem: (key: string, value: string) => {
+                stored.set(key, value);
+            },
+        };
+        const use = (value: unknown) => {
+            Object.defineProperty(globalThis, 'localStorage', {
+                configurable: true,
+                value,
+            });
+        };
+        use(storage);
+        const draft = startDraft(deck);
+        keepDraft('deck', draft);
+        assert.deepEqual(findDraft('deck'), draft);
+        keepDraft('deck', null);
+        assert.equal(findDraft('deck'), null);
+        use(undefined);
+        keepDraft('deck', draft);
+        assert.equal(findDraft('deck'), null);
+    });
+});

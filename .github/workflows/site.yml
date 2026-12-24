@@ -1,0 +1,141 @@
+name: Site
+
+# Checks the site, and on main also builds its image and has Dokploy deploy it.
+# The notifier has its own workflows
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - site/**
+      - docker-compose.site.yml
+      - .github/workflows/site.yml
+  pull_request:
+    paths:
+      - site/**
+      - docker-compose.site.yml
+      - .github/workflows/site.yml
+  # allow this workflow to be run manually from the Actions tab
+  workflow_dispatch:
+
+# a newer push makes checks that are still running irrelevant, but an image that
+# is being deployed is left to finish
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/nullromo/mtg-spoiler-notifier/site
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      # the same version that site/Dockerfile uses
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format-check
+
+      - name: Test
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
+        run: npm test
+
+      - name: Build the pages
+        run: npm run build
+
+  # Actions are pinned to commits, because a tag can be moved to other code, and
+  # this job can replace the image that the server runs
+  image:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          context: site
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      # Dokploy only deploys for a push event that touches one of the service's
+      # Watch Paths. The path below is in no commit, so the events that GitHub
+      # sends by itself are ignored, and this one arrives once the image exists
+      - name: Tell Dokploy to deploy
+        env:
+          WEBHOOK: ${{ secrets.DOKPLOY_WEBHOOK_SITE }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DOKPLOY_WEBHOOK_SITE is not set, so nothing was deployed."
+            exit 0
+          fi
+          case "$WEBHOOK" in
+            https://*) ;;
+            *) echo "::error::DOKPLOY_WEBHOOK_SITE has to be an https:// address."; exit 1 ;;
+          esac
+          status="$(curl --silent --show-error --output /dev/null \
+            --write-out '%{http_code}' --max-time 60 \
+            --header 'content-type: application/json' \
+            --header 'x-github-event: push' \
+            --data '{"ref":"refs/heads/main","commits":[{"added":[],"modified":[".ci-deploy/site"],"removed":[]}]}' \
+            "$WEBHOOK")"
+          # Dokploy refuses with a redirect rather than an error
+          if [ "$status" != 200 ]; then
+            echo "::error::Dokploy answered with status code $status. Check that Auto Deploy is on, that the branch is main, and that Watch Paths is .ci-deploy/site."
+            exit 1
+          fi
