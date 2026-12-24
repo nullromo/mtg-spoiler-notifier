@@ -16,6 +16,7 @@ import type { EmailRecipient } from './e-mail';
 import { EMailer, emailRecipients } from './e-mail';
 import { FileTools } from './fileTools';
 import { ScryfallTools } from './scryfallTools';
+import { SITE_ID, readSiteSettings, sendToSite } from './siteDestination';
 import { Util } from './util';
 
 // if this many cards in Scryfall have never been seen before, then something
@@ -32,7 +33,8 @@ const CARD_LIST_ERROR_THRESHOLD = 10000;
 // large of a batch to process and it will fail every single time. To prevent
 // that, progress is written after every delivery so that results get "locked
 // in" and the spoiler notifier won't get permanently stuck with a big batch of
-// updates that can never complete successfully
+// updates that can never complete successfully. Destinations without such a
+// limit are marked `unlimited` and keep going past this
 const MAX_CARDS_PER_RUN = 20;
 
 // Cards whose fetch fails do not count against MAX_CARDS_PER_RUN, because
@@ -65,8 +67,13 @@ const emailer = new EMailer();
 type Destination = {
     id: DestinationId;
     name: string;
-    send: (card: CardToSend) => Promise<void>;
+    send: (card: FetchedCard) => Promise<void>;
+    // takes any number of cards in one run, and has no use for the images
+    unlimited: boolean;
 };
+
+// a card, along with everything Scryfall says about it
+type FetchedCard = CardToSend & { source: unknown };
 
 const sendEmail = async (recipient: EmailRecipient, card: CardToSend) => {
     // NOTE: the rendered HTML is deliberately not logged. It ran to nineteen
@@ -105,6 +112,8 @@ const sendDiscordMessage = async (
     await axios.post(discordServer.webhookURI, form);
 };
 
+const siteSettings = readSiteSettings(process.env);
+
 // NOTE: e-mail recipients come first on purpose. Gmail has a daily sending
 // limit, so the constrained channel gets its attempt before the unconstrained
 // one. The old reason for this ordering — that a failed e-mail should stop
@@ -115,30 +124,60 @@ const destinations: Destination[] = [
         return {
             id: recipient.id,
             name: recipient.id,
-            send: async (card: CardToSend) => {
+            send: async (card: FetchedCard) => {
                 await sendEmail(recipient, card);
             },
+            unlimited: false,
         };
     }),
     ...discordServers.map((discordServer) => {
         return {
             id: discordServer.destinationId(),
             name: discordServer.name,
-            send: async (card: CardToSend) => {
+            send: async (card: FetchedCard) => {
                 await sendDiscordMessage(discordServer, card);
             },
+            unlimited: false,
         };
     }),
+    ...(siteSettings === null
+        ? []
+        : [
+              {
+                  id: SITE_ID,
+                  name: 'the site',
+                  send: async (card: FetchedCard) => {
+                      await sendToSite(siteSettings, card.name, card.source);
+                  },
+                  unlimited: true,
+              },
+          ]),
 ];
+
+const unlimitedIds = new Set(
+    destinations
+        .filter((destination) => {
+            return destination.unlimited;
+        })
+        .map((destination) => {
+            return destination.id;
+        }),
+);
 
 const activeIds = destinations.map((destination) => {
     return destination.id;
 });
 
 // fetch a single card's detail and images from Scryfall and save the images
-const resolveCard = async (name: string): Promise<CardToSend> => {
+const resolveCard = async (
+    name: string,
+    withImages: boolean,
+): Promise<FetchedCard> => {
     // get the card detail and images
-    const { card, images } = await ScryfallTools.getCard(name);
+    const { card, images, source } = await ScryfallTools.getCard(
+        name,
+        withImages,
+    );
 
     // set up the image paths
     const imagePaths = images.map((_, index) => {
@@ -152,7 +191,7 @@ const resolveCard = async (name: string): Promise<CardToSend> => {
         fs.writeFileSync(imagePaths[index], image);
     });
 
-    return { ...card, imagePaths };
+    return { ...card, imagePaths, source };
 };
 
 // what the notifier has seen and what each destination is still owed
@@ -276,10 +315,13 @@ let safeToSaveLedger = false;
     const consecutiveFailures: Partial<Record<DestinationId, number>> = {};
     const downThisRun = new Set<DestinationId>();
     let cardsDelivered = 0;
+    // the ones that count against MAX_CARDS_PER_RUN
+    let limitedCardsDelivered = 0;
     let fetchAttempts = 0;
 
     for (const cardName of work) {
-        if (cardsDelivered >= MAX_CARDS_PER_RUN) {
+        const limitReached = limitedCardsDelivered >= MAX_CARDS_PER_RUN;
+        if (limitReached && unlimitedIds.size === 0) {
             console.log('Reached the per-run delivery limit.');
             break;
         }
@@ -293,19 +335,28 @@ let safeToSaveLedger = false;
             cardName,
             activeIds,
         ).filter((destinationId) => {
-            return !downThisRun.has(destinationId);
+            return (
+                !downThisRun.has(destinationId) &&
+                (!limitReached || unlimitedIds.has(destinationId))
+            );
         });
-        // only destinations that are down still want this card, so there is
-        // nothing to do with it and no reason to spend a fetch on it
+        // only destinations that are down or have had enough for this run still
+        // want this card, so there is nothing to do with it and no reason to
+        // spend a fetch on it
         if (owed.length === 0) {
             continue;
         }
 
         fetchAttempts += 1;
-        let card: CardToSend;
+        let card: FetchedCard;
         try {
             // eslint-disable-next-line no-await-in-loop
-            card = await resolveCard(cardName);
+            card = await resolveCard(
+                cardName,
+                owed.some((destinationId) => {
+                    return !unlimitedIds.has(destinationId);
+                }),
+            );
         } catch (error) {
             // A card that cannot be fetched is neither sent nor recorded as
             // sent. It goes to the back of every queue that holds it so it
@@ -336,6 +387,7 @@ let safeToSaveLedger = false;
         ledger = DeliveryLedger.clearUnfetchable(ledger, cardName);
 
         let anyDelivered = false;
+        let anyLimitedDelivered = false;
         for (const destinationId of owed) {
             const destination = destinations.find((candidate) => {
                 return candidate.id === destinationId;
@@ -379,6 +431,9 @@ let safeToSaveLedger = false;
             );
             FileTools.saveLedger(ledger);
             anyDelivered = true;
+            if (!destination.unlimited) {
+                anyLimitedDelivered = true;
+            }
         }
 
         // this card's images are no longer needed by anybody
@@ -386,6 +441,9 @@ let safeToSaveLedger = false;
 
         if (anyDelivered) {
             cardsDelivered += 1;
+        }
+        if (anyLimitedDelivered) {
+            limitedCardsDelivered += 1;
             // wait a little to avoid any kind of rate-limiting issues with the
             // e-mail. We're not in a rush here
             // eslint-disable-next-line no-await-in-loop
