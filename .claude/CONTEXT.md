@@ -87,7 +87,7 @@ _Avoid_: Side, half, mode
 
 ### The site
 
-The planned website where people review new cards and keep their decks. It
+The website where people review new cards and keep their decks. It
 receives cards from the notifier and does not look for them itself.
 
 **Site**:
@@ -127,8 +127,8 @@ To end a review without filing the card anywhere.
 _Avoid_: Delete, reject, archive
 
 **Deck**:
-A named list of cards arranged in sections, together with its candidates and its
-primer. Every deck is public, and only its owner can edit it.
+A named list of cards arranged in sections, together with its candidates, its
+notes, and its primer. Every deck is public, and only its owner can edit it.
 _Avoid_: Deck list, list
 
 **Section**:
@@ -158,4 +158,14 @@ _Avoid_: Colors, color
 
 **Primer**:
 What a deck's owner has written about it, for anybody who opens the deck.
-_Avoid_: Description, notes, guide
+_Avoid_: Description, guide
+
+**Notes**:
+The owner's reminders about what a deck still needs. They are about changing the
+deck, and the primer is about playing it.
+_Avoid_: Comments, to-do list
+
+**Version**:
+A deck as it was when its owner saved it. Every save makes one, and an earlier
+one can be viewed or restored.
+_Avoid_: Revision, snapshot, backup

@@ -1,0 +1,242 @@
+import type {
+    Generated,
+    GeneratedAlways,
+    JSONColumnType,
+    Transaction,
+} from 'kysely';
+import { Kysely, PostgresDialect, sql } from 'kysely';
+import { Migrator } from 'kysely/migration';
+import pg from 'pg';
+import type { Color, DeckContent } from '../shared/types.ts';
+
+export type Tables = {
+    // every card the notifier has delivered, once each. An account's inbox is
+    // these minus its reviews, so a delivery is stored in exactly one place
+    arrivals: {
+        arrived_at: Generated<Date>;
+        card_name: string;
+        spam_reason: string | null;
+    };
+    candidates: {
+        card_name: string;
+        deck_id: string;
+        filed_at: Generated<Date>;
+    };
+    // rows are not deleted, because decks and candidates refer to cards by
+    // name even after Scryfall has withdrawn the name
+    cards: {
+        back: string | null;
+        colors: Color[];
+        cost: string;
+        face_names: string[];
+        front: string | null;
+        name: string;
+        search_name: string;
+        seen_at: Date;
+        set_name: string;
+        text: string;
+        type_line: string;
+        url: string;
+    };
+    decks: {
+        // the names in all of the sections
+        card_names: GeneratedAlways<string[]>;
+        colors: GeneratedAlways<Color[] | null>;
+        commanders: GeneratedAlways<string[]>;
+        content: JSONColumnType<DeckContent>;
+        created_at: Generated<Date>;
+        id: string;
+        name: GeneratedAlways<string>;
+        saved_at: Generated<Date>;
+        user_id: number;
+        version: Generated<number>;
+    };
+    email_tokens: {
+        email: string;
+        expires_at: Date;
+        purpose: 'confirm' | 'reset';
+        token_hash: string;
+    };
+    reviews: {
+        card_name: string;
+        // moved from spam to the inbox
+        moved: Generated<boolean>;
+        // null while the card is still waiting for a review
+        outcome: 'dismissed' | 'filed' | null;
+        reviewed_at: Generated<Date>;
+        user_id: number;
+    };
+    sessions: { expires_at: Date; token_hash: string; user_id: number };
+    settings: { key: string; value: string };
+    users: {
+        created_at: Generated<Date>;
+        email: string;
+        id: Generated<number>;
+        inbox_start: Date;
+        password_hash: string;
+        username: string;
+    };
+    versions: {
+        content: JSONColumnType<DeckContent>;
+        deck_id: string;
+        number: number;
+        // candidates that this save took off the list, which restoring an
+        // earlier version puts back
+        removed_candidates: Generated<string[]>;
+        saved_at: Generated<Date>;
+        // how many cards are in the deck
+        size: number;
+    };
+};
+
+export type Database = Kysely<Tables>;
+
+export type AnyDatabase = Database | Transaction<Tables>;
+
+const initial = `
+    create extension if not exists pg_trgm;
+
+    create table users (
+        id integer generated always as identity primary key,
+        email text not null,
+        username text not null,
+        password_hash text not null,
+        inbox_start timestamptz not null,
+        created_at timestamptz not null default now()
+    );
+    create unique index users_email on users (lower(email));
+    create unique index users_username on users (lower(username));
+
+    create table sessions (
+        token_hash text primary key,
+        user_id integer not null references users on delete cascade,
+        expires_at timestamptz not null
+    );
+    create index sessions_user on sessions (user_id);
+
+    create table email_tokens (
+        token_hash text primary key,
+        email text not null,
+        purpose text not null check (purpose in ('confirm', 'reset')),
+        expires_at timestamptz not null
+    );
+    create index email_tokens_email on email_tokens (lower(email));
+
+    create table cards (
+        name text primary key,
+        search_name text not null,
+        face_names text[] not null,
+        colors text[] not null,
+        cost text not null,
+        type_line text not null,
+        text text not null,
+        set_name text not null,
+        front text,
+        back text,
+        url text not null,
+        seen_at timestamptz not null
+    );
+    create index cards_search on cards using gin (search_name gin_trgm_ops);
+    create index cards_search_exact on cards (search_name);
+    create index cards_faces on cards using gin (face_names);
+
+    create table arrivals (
+        card_name text primary key references cards,
+        spam_reason text,
+        arrived_at timestamptz not null default now()
+    );
+    create index arrivals_at on arrivals (arrived_at);
+
+    create table reviews (
+        user_id integer not null references users on delete cascade,
+        card_name text not null references arrivals,
+        moved boolean not null default false,
+        outcome text check (outcome in ('dismissed', 'filed')),
+        reviewed_at timestamptz not null default now(),
+        primary key (user_id, card_name)
+    );
+
+    create table decks (
+        id text primary key,
+        user_id integer not null references users on delete cascade,
+        content jsonb not null,
+        version integer not null default 1,
+        saved_at timestamptz not null default now(),
+        created_at timestamptz not null default now(),
+        -- what lists of decks show, kept apart so that making one does not read
+        -- every note and primer
+        name text not null generated always as (content ->> 'name') stored,
+        colors jsonb generated always as (nullif(content -> 'colors', 'null'))
+            stored,
+        commanders jsonb not null generated always as
+            (jsonb_path_query_array(content, '$.commander[*].name')) stored,
+        card_names jsonb not null generated always as
+            (jsonb_path_query_array(content, '$.sections[*].cards[*].name'))
+            stored
+    );
+    create index decks_user on decks (user_id);
+
+    create table candidates (
+        deck_id text not null references decks on delete cascade,
+        card_name text not null references cards,
+        filed_at timestamptz not null default now(),
+        primary key (deck_id, card_name)
+    );
+
+    create table versions (
+        deck_id text not null references decks on delete cascade,
+        number integer not null,
+        content jsonb not null,
+        size integer not null,
+        removed_candidates text[] not null default '{}',
+        saved_at timestamptz not null default now(),
+        primary key (deck_id, number)
+    );
+
+    create table settings (key text primary key, value text not null);
+`;
+
+// Run in order of name when the server starts. The name is what records that a
+// migration has run, so one that has shipped cannot be renamed or edited
+const migrations = {
+    '0001-initial': {
+        up: async (database: Kysely<unknown>) => {
+            await sql.raw(initial).execute(database);
+        },
+    },
+};
+
+export const connect = (databaseURL: string): Database => {
+    const pool = new pg.Pool({
+        connectionString: databaseURL,
+        max: 20,
+        // nothing the site does takes this long, so a query that does is
+        // stopped before it holds up everybody else
+        statement_timeout: 15000,
+    });
+    // an unused connection breaks when the database restarts. The pool replaces
+    // it, but without a listener here the error would end the process
+    pool.on('error', (error) => {
+        console.error('Lost a database connection:', error.message);
+    });
+    return new Kysely<Tables>({ dialect: new PostgresDialect({ pool }) });
+};
+
+export const migrate = async (database: Database) => {
+    const { error, results } = await new Migrator({
+        db: database,
+        provider: {
+            getMigrations: () => {
+                return Promise.resolve(migrations);
+            },
+        },
+    }).migrateToLatest();
+    if (error !== undefined) {
+        throw error instanceof Error
+            ? error
+            : new Error('A database migration failed.', { cause: error });
+    }
+    return (results ?? []).map((result) => {
+        return result.migrationName;
+    });
+};

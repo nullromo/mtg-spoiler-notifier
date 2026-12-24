@@ -1,0 +1,105 @@
+// What the server and the browser say to each other. The words are defined in
+// .claude/CONTEXT.md
+
+export const COLORS = ['W', 'U', 'B', 'R', 'G'] as const;
+
+export type Color = (typeof COLORS)[number];
+
+export type Card = {
+    // the other side of a double-faced card
+    back: string | null;
+    colors: Color[];
+    cost: string;
+    front: string | null;
+    // the name is no longer in Scryfall, so the card was renamed or removed
+    gone: boolean;
+    name: string;
+    set: string;
+    text: string;
+    typeLine: string;
+    url: string;
+};
+
+export type InboxCard = Card & { spamReason: string | null };
+
+export type Box = 'inbox' | 'spam';
+
+export type DeckCard = { name: string; quantity: number };
+
+export type Section = { cards: DeckCard[]; id: string; name: string };
+
+// Everything that a save replaces. Candidates are not part of it, because they
+// can be filed from another device while the deck is being edited
+export type DeckContent = {
+    // null means that no color identity is registered, and an empty list means
+    // that the deck is colorless
+    colors: Color[] | null;
+    commander: DeckCard[];
+    name: string;
+    notes: string;
+    primer: string;
+    sections: Section[];
+};
+
+export type Deck = {
+    candidates: string[];
+    cards: Record<string, Card>;
+    content: DeckContent;
+    id: string;
+    mine: boolean;
+    owner: string;
+    savedAt: string;
+    version: number;
+};
+
+export type DeckSummary = {
+    candidates: string[];
+    cards: string[];
+    colors: Color[] | null;
+    commander: string | null;
+    commanderImage: string | null;
+    filedAt: string | null;
+    id: string;
+    name: string;
+    savedAt: string;
+};
+
+export type Profile = { decks: DeckSummary[]; username: string };
+
+export type VersionSummary = { number: number; savedAt: string; size: number };
+
+export type User = { email: string; inboxStart: string; username: string };
+
+export type Session = {
+    counts: Record<Box, number>;
+    user: User | null;
+};
+
+export type Dismissed = {
+    // cards that were reviewed on another device in the meantime are left out
+    dismissed: string[];
+    session: Session;
+};
+
+export type Filed = {
+    // the decks where the card was not a candidate before
+    deckIDs: string[];
+    session: Session;
+};
+
+// A name that matched no card, and the closest one that exists
+export type Unmatched = { suggestion: string | null; text: string };
+
+export type MatchResult = {
+    cards: Card[];
+    // the name of the card that each text means
+    names: Record<string, string>;
+    unmatched: Unmatched[];
+};
+
+export type ParsedDeck = {
+    candidates: string[];
+    commander: DeckCard[];
+    sections: Array<{ cards: DeckCard[]; name: string }>;
+    unmatched: Unmatched[];
+};

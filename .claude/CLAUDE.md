@@ -12,6 +12,10 @@ and `npm run test:unit` picks up every `test/*.test.ts` automatically.
 `test/regression.sh` covers behavior that spans several runs. `npm test` runs
 everything.
 
+`site/` is a separate npm package, tested by `site/test`. Run `npm test`,
+`npm run typecheck`, `npm run lint`, and `npm run format-check` from there. The
+tests start a throwaway Postgres in Docker.
+
 ## Domain docs
 
 Single-context — `.claude/CONTEXT.md` and `.claude/docs/adr/`. See

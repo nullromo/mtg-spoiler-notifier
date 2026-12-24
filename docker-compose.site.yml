@@ -1,0 +1,78 @@
+# The site and its database, as one Dokploy Compose service. See
+# site/README.md for how to set it up.
+#
+# This file has to be at the root of the repo. Dokploy writes the variables of
+# the service into a .env file at the root, and Compose reads them from there.
+services:
+    # Both names start with "spoiler" because Dokploy connects the services of
+    # every project to one network, where a plain "postgres" could be found by
+    # somebody else's containers
+    spoiler-site:
+        image: ghcr.io/nullromo/mtg-spoiler-notifier/site:${IMAGE_TAG:-latest}
+        # without this, Compose keeps using the first image it downloaded
+        pull_policy: always
+        depends_on:
+            spoiler-postgres:
+                condition: service_healthy
+        environment:
+            DATABASE_URL: postgresql://spoiler:${POSTGRES_PASSWORD}@spoiler-postgres:5432/spoiler
+            # the notifier has to send the same one
+            DELIVERY_TOKEN: ${DELIVERY_TOKEN:?DELIVERY_TOKEN must be set}
+            MAIL_FROM: ${MAIL_FROM:?MAIL_FROM must be set}
+            # where people open the site, such as https://spoilers.example.com
+            PUBLIC_URL: ${PUBLIC_URL:?PUBLIC_URL must be set}
+            SMTP_URL: ${SMTP_URL:?SMTP_URL must be set}
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'wget',
+                    '-q',
+                    '-O',
+                    '/dev/null',
+                    'http://127.0.0.1:4010/healthz',
+                ]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 20s
+        # The site is open to everybody, so its container can do as little as
+        # possible: it cannot change its files, gain privileges, or use up the
+        # memory or disk that other services on the server need
+        cap_drop: [ALL]
+        logging: &logging
+            driver: json-file
+            options:
+                max-file: '3'
+                max-size: 10m
+        mem_limit: 384m
+        pids_limit: 200
+        read_only: true
+        security_opt: ['no-new-privileges:true']
+        tmpfs: [/tmp]
+        restart: always
+
+    spoiler-postgres:
+        image: postgres:17-alpine
+        environment:
+            POSTGRES_DB: spoiler
+            POSTGRES_PASSWORD:
+                ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+            POSTGRES_USER: spoiler
+        healthcheck:
+            test:
+                ['CMD-SHELL', 'pg_isready --host 127.0.0.1 --username spoiler']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+        # It has no ports on purpose. Only the site can reach it
+        logging: *logging
+        security_opt: ['no-new-privileges:true']
+        restart: always
+        # every account, deck, and review is in here. Deleting the service in
+        # Dokploy leaves it in place unless volumes are deleted too
+        volumes:
+            - spoiler-postgres:/var/lib/postgresql/data
+
+volumes:
+    spoiler-postgres:

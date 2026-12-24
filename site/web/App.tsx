@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { NavLink, Route, Routes, useLocation } from 'react-router';
+import type { Session } from '../shared/types.ts';
+import { api, messageOf } from './api.ts';
+import { SessionContext, useReturn, useSession } from './hooks.ts';
+import { AccountPage } from './pages/AccountPage.tsx';
+import {
+    ConfirmPage,
+    ForgotPage,
+    ResetPage,
+    SignInPage,
+    SignUpPage,
+} from './pages/accessPages.tsx';
+import { CardsPage } from './pages/CardsPage.tsx';
+import { DeckPage } from './pages/DeckPage.tsx';
+import { DecksPage } from './pages/DecksPage.tsx';
+import { HistoryPage } from './pages/HistoryPage.tsx';
+import { InboxPage } from './pages/InboxPage.tsx';
+import { NewDeckPage } from './pages/NewDeckPage.tsx';
+import { ProfilePage } from './pages/ProfilePage.tsx';
+import { SpamPage } from './pages/SpamPage.tsx';
+import { Loading } from './parts/feedback.tsx';
+
+const Menu = () => {
+    const { counts, user } = useSession();
+    if (user === null) {
+        return (
+            <nav aria-label='Main'>
+                <NavLink to='/sign-in'>Sign in</NavLink>
+                <NavLink to='/sign-up'>Sign up</NavLink>
+            </nav>
+        );
+    }
+    return (
+        <nav aria-label='Main'>
+            <NavLink end to='/'>
+                Inbox <span>{counts.inbox}</span>
+            </NavLink>
+            <NavLink to='/spam'>
+                Spam <span>{counts.spam}</span>
+            </NavLink>
+            <NavLink to='/decks'>Decks</NavLink>
+            <NavLink to='/cards'>Cards</NavLink>
+            <NavLink className='nav-end' to='/account'>
+                Account
+            </NavLink>
+        </nav>
+    );
+};
+
+const Pages = () => {
+    const { user } = useSession();
+    const { pathname } = useLocation();
+    return (
+        <Routes>
+            <Route element={<ConfirmPage />} path='/confirm' />
+            <Route element={<ForgotPage />} path='/forgot' />
+            <Route element={<ResetPage />} path='/reset' />
+            <Route element={<SignUpPage />} path='/sign-up' />
+            <Route
+                element={<ProfilePage key={pathname} />}
+                path='/users/:username'
+            />
+            {user !== null && (
+                <>
+                    <Route element={<InboxPage />} path='/' />
+                    <Route element={<SpamPage />} path='/spam' />
+                    <Route element={<CardsPage />} path='/cards' />
+                    <Route element={<DecksPage />} path='/decks' />
+                    <Route element={<NewDeckPage />} path='/decks/new' />
+                    <Route
+                        element={<HistoryPage key={pathname} />}
+                        path='/decks/:id/history'
+                    />
+                    <Route element={<AccountPage />} path='/account' />
+                </>
+            )}
+            <Route element={<DeckPage key={pathname} />} path='/decks/:id' />
+            <Route
+                element={
+                    user === null ? (
+                        <SignInPage />
+                    ) : (
+                        <main className='page'>
+                            <h1>Page not found</h1>
+                        </main>
+                    )
+                }
+                path='*'
+            />
+        </Routes>
+    );
+};
+
+export const App = () => {
+    const [session, setSession] = useState<Session | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const refresh = useCallback(async () => {
+        setSession(await api<Session>('GET', '/session'));
+    }, []);
+
+    useEffect(() => {
+        api<Session>('GET', '/session')
+            .then(setSession)
+            .catch((caught: unknown) => {
+                setError(messageOf(caught));
+            });
+    }, []);
+
+    useReturn(refresh);
+
+    const state = useMemo(() => {
+        return session === null
+            ? null
+            : { ...session, refresh, set: setSession };
+    }, [refresh, session]);
+
+    if (state === null) {
+        return <Loading error={error} />;
+    }
+    return (
+        <SessionContext value={state}>
+            <Menu />
+            <Pages />
+        </SessionContext>
+    );
+};
