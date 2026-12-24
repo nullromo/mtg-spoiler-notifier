@@ -30,7 +30,7 @@ jobs:
       # install Node.js
       - uses: actions/setup-node@v6
         with:
-          node-version: 18
+          node-version: 24
 
       # print some debug info to make sure things are working
       - name: Print debug info
