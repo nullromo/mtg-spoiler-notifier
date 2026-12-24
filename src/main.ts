@@ -52,12 +52,6 @@ const MAX_FETCH_ATTEMPTS_PER_RUN = 100;
 // broken destination still wants, and new cards would never reach anybody
 const DESTINATION_FAILURE_LIMIT = 3;
 
-// there is a deprecation warning that shows right now. This line of code can
-// show you that it's coming from nodemailer. It's a compatibility issue
-// between the newer Node.js version and the older nodemailer version. The
-// solution is to wait for a new version of nodemailer to be released
-//process.on('warning', (warning) => { console.log(warning.stack); });
-
 // create an e-mailer
 const emailer = new EMailer();
 

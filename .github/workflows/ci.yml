@@ -24,11 +24,11 @@ jobs:
       # git checkout
       - uses: actions/checkout@v6
 
-      # NOTE: Node 18 to match main-runner.yml, so the tests run on the same
+      # NOTE: the same version as main-runner.yml, so the tests run on the
       # version the notifier is actually deployed on
       - uses: actions/setup-node@v6
         with:
-          node-version: 18
+          node-version: 24
           cache: npm
 
       # install JS dependencies

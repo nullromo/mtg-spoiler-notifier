@@ -1,4 +1,5 @@
 import fs from 'fs';
+import type { Transporter } from 'nodemailer';
 import nodemailer from 'nodemailer';
 import type { DestinationId } from './deliveryLedger';
 
@@ -49,7 +50,7 @@ export interface AttachmentData {
 }
 
 export class EMailer {
-    private readonly transporter: nodemailer.Transporter;
+    private readonly transporter: Transporter;
 
     public constructor() {
         console.log('Starting e-mail client');
