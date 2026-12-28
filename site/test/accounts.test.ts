@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
+import { sql } from 'kysely';
 import { hashPassword, verifyPassword } from '../server/passwords.ts';
 import { Queue, RateLimiter, Turnstile, visitorOf } from '../server/http.ts';
 import type { Session } from '../shared/types.ts';
@@ -164,6 +165,47 @@ describe('accounts', async () => {
             .sort();
         assert.equal(statuses[0], 200);
         assert.ok([400, 409].includes(statuses[1] ?? 0));
+    });
+
+    test('links for one address that are opened at once wait for each other', async () => {
+        const tokens: string[] = [];
+        for (let count = 0; count < 3; count += 1) {
+            await askForLink('lou@example.com');
+            tokens.push(site.lastToken());
+        }
+        // Holding the first link makes the other two wait for it at the same
+        // time, each with its locks still in place
+        const answers = await site.database
+            .transaction()
+            .execute(async (transaction) => {
+                await transaction
+                    .selectFrom('email_tokens')
+                    .select('token_hash')
+                    .where('email', '=', 'lou@example.com')
+                    .orderBy('expires_at')
+                    .limit(1)
+                    .forUpdate()
+                    .execute();
+                const opened = Promise.all([
+                    confirm(details('lou', tokens[1])),
+                    confirm(details('lou2', tokens[2])),
+                ]);
+                let waiting = 0;
+                for (let tries = 0; tries < 200 && waiting < 2; tries += 1) {
+                    await setTimeout(25);
+                    const { rows } = await sql<{ count: number }>`
+                        select count(*)::int as count from pg_stat_activity
+                        where datname = current_database()
+                            and wait_event_type = 'Lock'`.execute(transaction);
+                    waiting = rows[0]?.count ?? 0;
+                }
+                assert.equal(waiting, 2);
+                return { opened };
+            });
+        const statuses = (await answers.opened).map((answer) => {
+            return answer.status;
+        });
+        assert.deepEqual(statuses.sort(), [200, 400]);
     });
 
     test('a taken username does not use up the link', async () => {

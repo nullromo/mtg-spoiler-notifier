@@ -321,19 +321,33 @@ export class Accounts {
         token: string,
         purpose: Purpose,
     ) => {
-        const used = await transaction
-            .deleteFrom('email_tokens')
-            .where('token_hash', '=', hashToken(token))
+        const tokenHash = hashToken(token);
+        // Two links for one address can be opened at the same moment. Locking
+        // all of its tokens in the same order makes the second one wait, where
+        // it could deadlock otherwise
+        const tokens = await transaction
+            .selectFrom('email_tokens')
+            .select('token_hash')
             .where('purpose', '=', purpose)
-            .returning('email')
-            .executeTakeFirst();
-        if (used === undefined) {
+            .where(
+                sql<boolean>`lower(email) = (
+                    select lower(used.email) from email_tokens as used
+                    where used.token_hash = ${tokenHash}
+                        and used.purpose = ${purpose}
+                )`,
+            )
+            .orderBy('token_hash')
+            .forUpdate()
+            .execute();
+        const hashes = tokens.map((row) => {
+            return row.token_hash;
+        });
+        if (!hashes.includes(tokenHash)) {
             throw new HTTPError(400, LINK_USED);
         }
         await transaction
             .deleteFrom('email_tokens')
-            .where(sql`lower(email)`, '=', used.email.toLowerCase())
-            .where('purpose', '=', purpose)
+            .where('token_hash', 'in', hashes)
             .execute();
     };
 
