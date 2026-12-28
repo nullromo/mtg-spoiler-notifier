@@ -16,7 +16,9 @@ candidates, and edits the decks here too. The words are defined in
   for card details. Card names that leave the list are kept and marked, because
   decks and inboxes can still contain them. This list does not put anything in
   an inbox.
-- Pictures come straight from Scryfall's image server.
+- Pictures come straight from Scryfall's image server. Each card has one picture
+  for the whole site, from its oldest ordinary printing. A Universes Beyond
+  printing is used only for cards that have no other.
 - Signing up only mails a link. The account is made by whoever opens it, so an
   address that was not confirmed has no account.
 - Anybody can use the site, so [limits.ts](server/limits.ts) and the limiters in

@@ -25,14 +25,21 @@ const faceSchema = z.object({
 // The parts of Scryfall's card object that the site uses. Both the daily file
 // and the notifier's deliveries contain cards in this shape
 export const scryfallCardSchema = z.object({
+    border_color: z.string().optional(),
     card_faces: z.array(faceSchema).optional(),
+    collector_number: z.string().optional(),
     color_identity: z.array(z.enum(COLORS)),
+    digital: z.boolean().optional(),
+    frame_effects: z.array(z.string()).optional(),
+    image_status: z.string().optional(),
     image_uris: imagesSchema,
+    lang: z.string().optional(),
     layout: z.string(),
     mana_cost: z.string().optional(),
     name: z.string().min(1),
     oracle_text: z.string().optional(),
     promo_types: z.array(z.string()).optional(),
+    released_at: z.string().optional(),
     scryfall_uri: z.string(),
     set: z.string(),
     set_name: z.string(),
@@ -42,12 +49,15 @@ export const scryfallCardSchema = z.object({
 
 export type ScryfallCard = z.infer<typeof scryfallCardSchema>;
 
-// objects in the daily file that are not cards anybody could put in a deck
+// Objects in the daily file that are not cards anybody could put in a deck. A
+// reversible card is a second object for a card that is also in the file under
+// its usual name
 const NOT_CARDS = new Set([
     'art_series',
     'double_faced_token',
     'emblem',
     'front_card',
+    'reversible_card',
     'token',
 ]);
 
@@ -389,7 +399,7 @@ const HEADERS = {
     'User-Agent': 'mtg-spoiler-notifier-site/1.0',
 };
 
-const BULK_URL = 'https://api.scryfall.com/bulk-data/oracle_cards';
+const BULK_URL = 'https://api.scryfall.com/bulk-data/default_cards';
 
 // far fewer cards than Scryfall has means that the download was cut short, and
 // using it would mark every missing card as gone
@@ -404,6 +414,64 @@ const rank = (card: ScryfallCard) => {
     return isPlaytest(card) || card.set_type === 'memorabilia' ? 1 : 0;
 };
 
+const SPECIAL_SETS = new Set(['masterpiece', 'memorabilia', 'promo']);
+const SPECIAL_FRAMES = new Set([
+    'etched',
+    'extendedart',
+    'inverted',
+    'showcase',
+]);
+
+// a decorated or promotional version of a card
+const isSpecial = (card: ScryfallCard) => {
+    return (
+        SPECIAL_SETS.has(card.set_type) ||
+        card.border_color === 'borderless' ||
+        (card.promo_types ?? []).includes('boosterfun') ||
+        (card.frame_effects ?? []).some((effect) => {
+            return SPECIAL_FRAMES.has(effect);
+        })
+    );
+};
+
+// a printing that nobody could hold and read in English, or that has no picture
+const isUnsuitable = (card: ScryfallCard) => {
+    return (
+        card.digital === true ||
+        (card.lang ?? 'en') !== 'en' ||
+        ['missing', 'placeholder'].includes(card.image_status ?? '')
+    );
+};
+
+// How far a printing is from being the one to show for its card. An ordinary
+// printing beats a special one, any printing beats a Universes Beyond one, and
+// an unsuitable one is used only when there is nothing else
+const printingRank = (card: ScryfallCard) => {
+    return (
+        (isUnsuitable(card) ? 4 : 0) +
+        ((card.promo_types ?? []).includes('universesbeyond') ? 2 : 0) +
+        (isSpecial(card) ? 1 : 0)
+    );
+};
+
+const byCollectorNumber = new Intl.Collator('en', { numeric: true });
+
+// Negative when the first object is the better one to show for a name. Among
+// equally good printings that is the oldest, which has the original art
+const comparePrintings = (a: ScryfallCard, b: ScryfallCard) => {
+    return (
+        rank(a) - rank(b) ||
+        printingRank(a) - printingRank(b) ||
+        // a printing without a date sorts after all of the dated ones
+        (a.released_at ?? '9999').localeCompare(b.released_at ?? '9999') ||
+        byCollectorNumber.compare(
+            a.collector_number ?? '',
+            b.collector_number ?? '',
+        )
+    );
+};
+
+// Reads one card for each name from a file that has every printing
 export const readCatalog = async (lines: AsyncIterable<string>) => {
     const best = new Map<string, ScryfallCard>();
     let unreadable = 0;
@@ -422,14 +490,14 @@ export const readCatalog = async (lines: AsyncIterable<string>) => {
             continue;
         }
         const current = best.get(card.name);
-        if (current === undefined || rank(card) < rank(current)) {
+        if (current === undefined || comparePrintings(card, current) < 0) {
             best.set(card.name, card);
         }
     }
     return { cards: [...best.values()], unreadable };
 };
 
-// Downloads Scryfall's daily file of every card
+// Downloads Scryfall's daily file of every printing of every card
 export const refreshCatalog = async (
     database: Database,
     fewestCards = FEWEST_CARDS,

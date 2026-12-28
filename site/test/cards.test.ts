@@ -98,6 +98,89 @@ describe('reading Scryfall cards', () => {
     });
 });
 
+describe('choosing a printing', () => {
+    const chosen = async (
+        ...printings: Array<Parameters<typeof scryfallCard>[1]>
+    ) => {
+        const { cards } = await readCatalog(
+            lines(
+                ...printings.map((overrides) => {
+                    return scryfallCard('Lightning Bolt', overrides);
+                }),
+            ),
+        );
+        assert.equal(cards.length, 1);
+        return cards[0]?.set;
+    };
+    const original = { released_at: '1993-08-05', set: 'lea' };
+    const later = { released_at: '2009-07-17', set: 'm10' };
+    const marvel = {
+        promo_types: ['universesbeyond'],
+        released_at: '1990-01-01',
+        set: 'msc',
+    };
+
+    test('the oldest one is used, in any order', async () => {
+        assert.equal(await chosen(original, later), 'lea');
+        assert.equal(await chosen(later, original), 'lea');
+        assert.equal(await chosen({ set: 'undated' }, later), 'm10');
+    });
+
+    test('a lower collector number wins within a release', async () => {
+        const released = { released_at: '1993-08-05' };
+        assert.equal(
+            await chosen(
+                { ...released, collector_number: '161', set: 'high' },
+                { ...released, collector_number: '29', set: 'low' },
+            ),
+            'low',
+        );
+    });
+
+    test('an older one that is not ordinary is passed over', async () => {
+        const older = { released_at: '1990-01-01', set: 'old' };
+        for (const overrides of [
+            { border_color: 'borderless' },
+            { digital: true },
+            { frame_effects: ['legendary', 'showcase'] },
+            { image_status: 'placeholder' },
+            { lang: 'ja' },
+            { promo_types: ['boosterfun'] },
+            { set_type: 'promo' },
+        ]) {
+            assert.equal(
+                await chosen({ ...older, ...overrides }, later),
+                'm10',
+                JSON.stringify(overrides),
+            );
+            assert.equal(await chosen({ ...older, ...overrides }), 'old');
+        }
+    });
+
+    test('Universes Beyond is used only when nothing else is', async () => {
+        const showcase = { ...later, frame_effects: ['showcase'] };
+        assert.equal(await chosen(marvel, later), 'm10');
+        assert.equal(await chosen(marvel, showcase), 'm10');
+        assert.equal(await chosen(marvel, { ...later, digital: true }), 'msc');
+        assert.equal(await chosen(marvel), 'msc');
+    });
+
+    test('a reversible card does not become a card', async () => {
+        const { cards } = await readCatalog(
+            lines(
+                scryfallCard('Bolt // Bolt', { layout: 'reversible_card' }),
+                scryfallCard('Bolt'),
+            ),
+        );
+        assert.deepEqual(
+            cards.map((card) => {
+                return card.name;
+            }),
+            ['Bolt'],
+        );
+    });
+});
+
 describe('finding cards', async () => {
     const database = await createDatabase();
     await saveCards(
@@ -172,7 +255,7 @@ describe('the daily file', async () => {
         const requests: Headers[] = [];
         globalThis.fetch = (input, init) => {
             requests.push(new Headers(init?.headers));
-            if (input === 'https://api.scryfall.com/bulk-data/oracle_cards') {
+            if (input === 'https://api.scryfall.com/bulk-data/default_cards') {
                 return Promise.resolve(
                     Response.json({
                         jsonl_download_uri: 'https://data.example/file',
