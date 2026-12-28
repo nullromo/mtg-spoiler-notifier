@@ -1,6 +1,5 @@
 import type { DragEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import Markdown from 'react-markdown';
 import { Link, useNavigate, useParams } from 'react-router';
 import { deckChanges, deckSize } from '../../shared/decks.ts';
 import { formatDeckText } from '../../shared/deckText.ts';
@@ -13,6 +12,7 @@ import { CardSearch } from '../parts/CardSearch.tsx';
 import { Cost, Identity, IdentityPicker } from '../parts/colors.tsx';
 import { ErrorText, Loading } from '../parts/feedback.tsx';
 import { PasteNames } from '../parts/PasteNames.tsx';
+import { Primer } from '../parts/Primer.tsx';
 import type { Draft } from './draft.ts';
 import {
     CANDIDATES,
@@ -775,7 +775,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                                         primer: event.target.value,
                                     });
                                 }}
-                                placeholder='Write a primer in Markdown'
+                                placeholder='Write a primer in Markdown, with links like [[Sol Ring]]'
                                 value={content.primer}
                             />
                             <h2 className='rule'>Preview</h2>
@@ -784,9 +784,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                     {content.primer.trim() === '' ? (
                         <p className='muted'>No primer yet</p>
                     ) : (
-                        <article>
-                            <Markdown>{content.primer}</Markdown>
-                        </article>
+                        <Primer text={content.primer} />
                     )}
                 </div>
             ) : (
