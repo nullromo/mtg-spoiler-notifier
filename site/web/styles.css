@@ -489,17 +489,6 @@ nav .nav-end {
     overflow-y: auto;
 }
 
-.inbox-list h2 {
-    padding: 18px 16px 6px;
-    font-size: 16px;
-}
-
-.inbox-list h2 span {
-    margin-left: 6px;
-    color: var(--muted);
-    font-weight: 400;
-}
-
 .inbox-list button {
     display: flex;
     align-items: center;

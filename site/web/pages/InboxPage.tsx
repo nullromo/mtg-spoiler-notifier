@@ -18,7 +18,7 @@ import { CardImage, imageURL } from '../parts/card.tsx';
 import { DeckPicker } from '../parts/DeckPicker.tsx';
 import { ErrorText, Loading, Toast } from '../parts/feedback.tsx';
 import { InboxList } from '../parts/InboxList.tsx';
-import { cardBelow, nextAfter, putBack, skip, without } from './inbox.ts';
+import { cardBelow, nextAfter, putBack, without } from './inbox.ts';
 
 export const InboxPage = () => {
     useTitle('Inbox');
@@ -28,7 +28,7 @@ export const InboxPage = () => {
     const filing = useAction();
     const [error, setError] = useState<string | null>(null);
     const [last, setLast] = useState<{
-        action: 'dismiss' | 'file' | 'skip';
+        action: 'dismiss' | 'file';
         // the card that was under this one in the list
         below: string | null;
         card: InboxCard;
@@ -41,9 +41,9 @@ export const InboxPage = () => {
     // The card to show, by name. Without one that is in the inbox, the first
     // card is shown
     const [chosen, setChosen] = useState<string | null>(null);
-    // The latest dismissal or skip, until the server answers. Undoing waits for
-    // it, because the server could otherwise see the two in the wrong order
-    const passing = useRef<Promise<void>>(Promise.resolve());
+    // The latest dismissal, until the server answers. Undoing waits for it,
+    // because the server could otherwise see the two in the wrong order
+    const dismissing = useRef<Promise<void>>(Promise.resolve());
 
     const cards = inbox.data ?? [];
     const card =
@@ -70,52 +70,42 @@ export const InboxPage = () => {
         setChosen(returned.name);
     };
 
-    // The next card shows right away. If the server does not answer that this
-    // was stored, the card comes back so that it is not lost
-    const pass = async (action: 'dismiss' | 'skip', passed: InboxCard) => {
-        const below = cardBelow(cards, passed.name)?.name ?? null;
-        const done = action === 'dismiss' ? 'dismissed' : 'skipped';
+    // The next card shows right away. If the server does not answer that the
+    // review was stored, the card comes back so that it is not lost
+    const dismiss = async (dismissed: InboxCard) => {
+        const below = cardBelow(cards, dismissed.name)?.name ?? null;
         setError(null);
         inbox.update((current) => {
-            return action === 'dismiss'
-                ? without(current, passed.name)
-                : skip(current, passed);
+            return without(current, dismissed.name);
         });
         setChosen(next?.name ?? null);
         setLast({
-            action,
+            action: 'dismiss',
             below,
-            card: passed,
+            card: dismissed,
             deckIDs: [],
-            text: `${action === 'dismiss' ? 'Dismissed' : 'Skipped'} ${passed.name}`,
+            text: `Dismissed ${dismissed.name}`,
         });
         try {
-            if (action === 'dismiss') {
-                const answer = await api<Dismissed>(
-                    'POST',
-                    '/reviews/dismiss',
-                    { box: 'inbox', names: [passed.name] },
-                );
-                session.set(answer.session);
-            } else {
-                session.set(
-                    await api<Session>('POST', '/reviews/skip', {
-                        name: passed.name,
-                    }),
-                );
-            }
+            const answer = await api<Dismissed>('POST', '/reviews/dismiss', {
+                box: 'inbox',
+                names: [dismissed.name],
+            });
+            session.set(answer.session);
         } catch (caught) {
             setLast((current) => {
-                return current?.card.name === passed.name ? null : current;
+                return current?.card.name === dismissed.name ? null : current;
             });
-            setError(`${passed.name} was not ${done}. ${messageOf(caught)}`);
-            returnCard(passed, below);
+            setError(
+                `${dismissed.name} was not dismissed. ${messageOf(caught)}`,
+            );
+            returnCard(dismissed, below);
         }
     };
 
     const undo = async (undone: NonNullable<typeof last>) => {
         setError(null);
-        await passing.current;
+        await dismissing.current;
         try {
             session.set(
                 await api<Session>('POST', '/reviews/undo', {
@@ -125,12 +115,7 @@ export const InboxPage = () => {
                 }),
             );
             setLast(null);
-            returnCard(
-                undone.action === 'skip'
-                    ? { ...undone.card, skipped: false }
-                    : undone.card,
-                undone.below,
-            );
+            returnCard(undone.card, undone.below);
             await decks.reload();
         } catch (caught) {
             setError(messageOf(caught));
@@ -220,7 +205,7 @@ export const InboxPage = () => {
                         <button
                             className='outline big'
                             onClick={() => {
-                                passing.current = pass('dismiss', card);
+                                dismissing.current = dismiss(card);
                             }}
                             type='button'
                         >
@@ -228,9 +213,9 @@ export const InboxPage = () => {
                         </button>
                         <button
                             className='outline big'
-                            disabled={cards.length === 1}
+                            disabled={next === null}
                             onClick={() => {
-                                passing.current = pass('skip', card);
+                                setChosen(next?.name ?? null);
                             }}
                             type='button'
                         >

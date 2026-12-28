@@ -39,7 +39,7 @@ const file = async (person: Visitor, name: string, deckIDs: string[]) => {
 
 const undo = async (
     person: Visitor,
-    action: 'dismiss' | 'file' | 'move' | 'skip',
+    action: 'dismiss' | 'file' | 'move',
     names: string[],
     deckIDs: string[] = [],
 ) => {
@@ -91,81 +91,6 @@ describe('deliveries', async () => {
             username: 'cat',
         });
         assert.deepEqual(await box(late), ['Alpha', 'Beta']);
-    });
-});
-
-describe('skipping', async () => {
-    const site = await startSite();
-    const person = await site.signUp('ana');
-    await site.deliver('Alpha');
-    await site.deliver('Beta');
-    await site.deliver('Gamma');
-    const skip = async (name: string) => {
-        return person.ok<Session>('POST', '/api/reviews/skip', { name });
-    };
-
-    test('a skipped card stays in the inbox, after the others', async () => {
-        const { counts } = await skip('Alpha');
-        assert.equal(counts.inbox, 3);
-        await skip('Beta');
-        assert.deepEqual(await box(person), ['Gamma', 'Alpha', 'Beta']);
-        // it goes behind the ones that were skipped before it
-        await skip('Alpha');
-        assert.deepEqual(await box(person), ['Gamma', 'Beta', 'Alpha']);
-        // and new cards go ahead of all of them
-        await site.deliver('Delta');
-        const cards = await person.ok<InboxCard[]>('GET', '/api/boxes/inbox');
-        assert.deepEqual(
-            cards.map((card) => {
-                return [card.name, card.skipped];
-            }),
-            [
-                ['Gamma', false],
-                ['Delta', false],
-                ['Beta', true],
-                ['Alpha', true],
-            ],
-        );
-        // nobody else's inbox changes
-        const other = await site.signUp('bob');
-        assert.deepEqual(await box(other), ['Alpha', 'Beta', 'Gamma', 'Delta']);
-    });
-
-    test('a skipped card can be reviewed like any other', async () => {
-        await dismiss(person, ['Beta']);
-        assert.deepEqual(await box(person), ['Gamma', 'Delta', 'Alpha']);
-        await undo(person, 'dismiss', ['Beta']);
-        assert.deepEqual(await box(person), [
-            'Gamma',
-            'Delta',
-            'Beta',
-            'Alpha',
-        ]);
-    });
-
-    test('skipping can be undone', async () => {
-        await undo(person, 'skip', ['Alpha']);
-        await undo(person, 'skip', ['Beta']);
-        assert.deepEqual(await box(person), [
-            'Alpha',
-            'Beta',
-            'Gamma',
-            'Delta',
-        ]);
-    });
-
-    test('skipping does not bring back a card that was reviewed elsewhere', async () => {
-        await dismiss(person, ['Gamma']);
-        await skip('Gamma');
-        await undo(person, 'skip', ['Gamma']);
-        assert.deepEqual(await box(person), ['Alpha', 'Beta', 'Delta']);
-    });
-
-    test('only cards that were delivered can be skipped', async () => {
-        const answer = await person.send('POST', '/api/reviews/skip', {
-            name: 'Missing',
-        });
-        assert.equal(answer.status, 404);
     });
 });
 

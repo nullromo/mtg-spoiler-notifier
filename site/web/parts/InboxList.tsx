@@ -16,10 +16,10 @@ export const InboxList = ({
     useEffect(() => {
         shown.current?.scrollIntoView({ block: 'nearest' });
     }, [current]);
-    const list = (listed: InboxCard[]) => {
-        return (
+    return (
+        <aside aria-label='Cards in the inbox' className='inbox-list'>
             <ul>
-                {listed.map((card) => {
+                {cards.map((card) => {
                     const isCurrent = card.name === current;
                     return (
                         <li key={card.name}>
@@ -38,26 +38,6 @@ export const InboxList = ({
                     );
                 })}
             </ul>
-        );
-    };
-    const skipped = cards.filter((card) => {
-        return card.skipped;
-    });
-    return (
-        <aside aria-label='Cards in the inbox' className='inbox-list'>
-            {list(
-                cards.filter((card) => {
-                    return !card.skipped;
-                }),
-            )}
-            {skipped.length > 0 && (
-                <>
-                    <h2>
-                        Skipped <span>{skipped.length}</span>
-                    </h2>
-                    {list(skipped)}
-                </>
-            )}
         </aside>
     );
 };

@@ -66,8 +66,6 @@ export type Tables = {
         // null while the card is still waiting for a review
         outcome: 'dismissed' | 'filed' | null;
         reviewed_at: Generated<Date>;
-        // when the card was saved for later. It is still waiting for a review
-        skipped_at: Generated<Date | null>;
         user_id: number;
     };
     sessions: { expires_at: Date; token_hash: string; user_id: number };
@@ -244,6 +242,13 @@ const migrations = {
         up: async (database: Kysely<unknown>) => {
             await sql`
                 alter table reviews add column skipped_at timestamptz
+            `.execute(database);
+        },
+    },
+    '0004-no-skipping': {
+        up: async (database: Kysely<unknown>) => {
+            await sql`
+                alter table reviews drop column skipped_at
             `.execute(database);
         },
     },

@@ -119,8 +119,8 @@ filed or dismissed, and either one removes it from the inbox.
 _Avoid_: Triage, process, read
 
 **Skip**:
-To put off the review of a card. The card goes to the end of the inbox, after
-the cards that are not skipped, and stays there until it is filed or dismissed.
+To go on to the next card without a review. The card stays where it is in the
+inbox.
 _Avoid_: Snooze, archive, save
 
 **File**:

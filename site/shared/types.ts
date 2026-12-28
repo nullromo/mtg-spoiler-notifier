@@ -20,11 +20,7 @@ export type Card = {
     url: string;
 };
 
-export type InboxCard = Card & {
-    // saved for later, which puts it after the cards that are not
-    skipped: boolean;
-    spamReason: string | null;
-};
+export type InboxCard = Card & { spamReason: string | null };
 
 export type Box = 'inbox' | 'spam';
 
