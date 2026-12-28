@@ -65,9 +65,21 @@ Pushes to `main` that touch the site build an image, push it to
 [site.yml](../.github/workflows/site.yml) and
 [docker-compose.site.yml](../docker-compose.site.yml).
 
-`bash site/scripts/setup.sh` goes through setting all of it up, one step at a
-time: the Dokploy service, its settings, the domain, the webhook, the connection
-with the notifier, and nightly backups.
+To set it up on another server:
+
+1. In Dokploy, create a Compose service from this repo, with the compose path
+   `./docker-compose.site.yml`, Auto Deploy on, and `.ci-deploy/site` as its
+   Watch Paths.
+2. Fill in its Environment with `POSTGRES_PASSWORD` and the settings above,
+   except `DATABASE_URL` and `PORT`. Hetzner blocks port 465, so Gmail needs
+   `smtp://user%40gmail.com:password@smtp.gmail.com:587?requireTLS=true`.
+3. Deploy it, because domains can only be added to a service that was deployed
+   before. Add the domain for `spoiler-site` on port 4010, and deploy it again.
+4. In this repo's settings on GitHub, save the service's webhook URL as the
+   secret `DOKPLOY_WEBHOOK_SITE`. Set the variable `SITE_URL` and the secret
+   `SECRET_SITE_TOKEN`, which is the `DELIVERY_TOKEN`, to connect the notifier.
+5. Back up the database `spoiler` of `spoiler-postgres` every night, to a
+   destination that has Encrypt backups on.
 
 To go back to an earlier image, set `IMAGE_TAG` to the full commit hash in the
 Environment of the service, and deploy it.
