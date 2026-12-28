@@ -93,7 +93,7 @@ from before a migration, and migrations only run when the server starts.
 ## Importing decks
 
 `npm run import` copies decks and candidates from a spreadsheet that has one
-column for each deck, and from deck lists exported as text. Run it without
-options to see how. It changes nothing until it is given `--create`, puts
-anything that is not a card into the notes of the deck, and checks afterwards
-that every entry arrived.
+column for each deck, and from a JSON list of decks from another site. Run it
+without options to see how. It changes nothing until it is given `--create`,
+puts anything that is not a card into the notes of the deck, and checks
+afterwards that every entry arrived.

@@ -1,18 +1,20 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
+import { z } from 'zod';
+import { COLORS } from '../shared/types.ts';
 import type { Call } from './runImport.ts';
 import { runImport } from './runImport.ts';
 import { parseCSV, readSheet } from './sheet.ts';
 
 const USAGE = `Copies decks and their candidates into an account on the site.
 
-  npm run import -- --site <address> --user <username> --sheet <file.csv> [--decks <folder>] [--corrections <file.json>] [--create]
+  npm run import -- --site <address> --user <username> --sheet <file.csv> [--decks <file.json>] [--corrections <file.json>] [--create]
 
   --sheet        the spreadsheet, downloaded as CSV
-  --decks        a folder with one exported deck list in each .txt file, named
-                 after the column of the deck
+  --decks        a JSON list of decks from another site. Each one has a name,
+                 and can have colors, a commander, notes, a primer, sections,
+                 and the column of the deck if that has a different name
   --corrections  a file of misspelled entries and the cards they mean. It is
                  written with suggestions if it does not exist. Remove the wrong
                  ones, and run this again to use the rest
@@ -76,20 +78,34 @@ const readCorrections = () => {
 };
 
 const corrections = readCorrections();
-const folder = values.decks;
-const files =
-    folder === undefined
-        ? []
-        : readdirSync(folder)
-              .filter((name) => {
-                  return name.endsWith('.txt');
-              })
-              .map((name) => {
-                  return {
-                      name: path.basename(name, '.txt'),
-                      text: readFileSync(path.join(folder, name), 'utf8'),
-                  };
-              });
+const cards = z
+    .array(z.object({ name: z.string(), quantity: z.int() }))
+    .default([]);
+const decks = z
+    .array(
+        z.strictObject({
+            colors: z.array(z.enum(COLORS)).nullable().default(null),
+            column: z.string().nullable().default(null),
+            commander: cards,
+            name: z.string(),
+            notes: z.string().default(''),
+            primer: z.string().default(''),
+            sections: z
+                .array(
+                    z.strictObject({
+                        cards,
+                        inDeck: z.boolean(),
+                        name: z.string(),
+                    }),
+                )
+                .default([]),
+        }),
+    )
+    .parse(
+        values.decks === undefined
+            ? []
+            : JSON.parse(readFileSync(values.decks, 'utf8')),
+    );
 
 await call('POST', '/sign-in', {
     login: user,
@@ -98,7 +114,7 @@ await call('POST', '/sign-in', {
 const { misspellings } = await runImport(call, {
     corrections: corrections ?? {},
     create: values.create,
-    files,
+    decks,
     log: console.log,
     sheet: readSheet(parseCSV(readFileSync(sheet, 'utf8'))),
 });

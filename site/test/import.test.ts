@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import type { Call } from '../scripts/runImport.ts';
+import type { Call, ListedDeck } from '../scripts/runImport.ts';
 import { runImport } from '../scripts/runImport.ts';
 import { parseCSV, readSheet, readSquares } from '../scripts/sheet.ts';
 import type { Deck, DeckSummary } from '../shared/types.ts';
@@ -58,19 +58,48 @@ describe('importing', async () => {
     await site.addCards('Sol Ring', 'Shark', 'Ponder', 'Island', 'Negate');
     const person = await site.signUp('ana');
     const log: string[] = [];
-    const start = async (create: boolean) => {
+    const listed: ListedDeck = {
+        colors: ['W'],
+        column: null,
+        commander: [],
+        name: '',
+        notes: '',
+        primer: '',
+        sections: [],
+    };
+    const start = async (create: boolean, ...others: ListedDeck[]) => {
         const call: Call = async (method, path, body) => {
             return person.ok(method, `/api${path}`, body);
         };
         return runImport(call, {
             corrections: create ? { Pondr: 'Ponder' } : {},
             create,
-            files: [
+            decks: [
                 {
-                    name: 'My Deep Water deck',
-                    text: '//Lands\n9 Island\n1 Nonsense\n//Maybeboard\n1 Negate',
+                    ...listed,
+                    column: 'Deep Water',
+                    commander: [{ name: 'shark', quantity: 1 }],
+                    name: 'The Abyss',
+                    notes: 'Unfinished',
+                    primer: 'Draw with [[Ponder]].',
+                    sections: [
+                        {
+                            cards: [
+                                { name: 'Island', quantity: 9 },
+                                { name: 'Nonsense', quantity: 2 },
+                            ],
+                            inDeck: true,
+                            name: 'Lands',
+                        },
+                        {
+                            cards: [{ name: 'Negate', quantity: 3 }],
+                            inDeck: false,
+                            name: 'Sideboard',
+                        },
+                    ],
                 },
-                { name: 'Unlisted', text: '1 Sol Ring' },
+                { ...listed, name: 'Unlisted' },
+                ...others,
             ],
             log: (line) => {
                 log.push(line);
@@ -95,14 +124,21 @@ describe('importing', async () => {
             made.map((deck) => {
                 return deck.name;
             }),
-            ['Colorless', 'Deep Water', 'Idea', 'Unlisted'],
+            ['Colorless', 'Idea', 'The Abyss', 'Unlisted'],
         );
-        const deck = await person.ok<Deck>('GET', `/api/decks/${made[1]?.id}`);
+        const deck = await person.ok<Deck>('GET', `/api/decks/${made[2]?.id}`);
         assert.deepEqual(deck.candidates, ['Shark', 'Ponder']);
         assert.equal(
             deck.content.notes,
-            'first line\nsecond line\nNot found while importing: Nonsense',
+            'first line\nsecond line\nUnfinished\nNot found while importing: 2 Nonsense',
         );
+        // the sheet knows the colors of the deck
+        assert.deepEqual(deck.content.colors, ['U', 'G']);
+        assert.deepEqual(deck.content.commander, [
+            { name: 'Shark', quantity: 1 },
+        ]);
+        assert.equal(deck.content.primer, 'Draw with [[Ponder]].');
+        assert.deepEqual(made[3]?.colors, ['W']);
         assert.deepEqual(deck.content.sections, [
             {
                 cards: [{ name: 'Island', quantity: 9 }],
@@ -111,12 +147,19 @@ describe('importing', async () => {
                 name: 'Lands',
             },
             {
-                cards: [{ name: 'Negate', quantity: 1 }],
+                cards: [{ name: 'Negate', quantity: 3 }],
                 id: 's2',
                 inDeck: false,
-                name: 'Maybeboard',
+                name: 'Sideboard',
             },
         ]);
+    });
+
+    test('a deck whose column is missing stops the import', async () => {
+        const deck = { ...listed, column: 'Gone', name: 'Stray' };
+        await assert.rejects(start(true, deck), /no column Gone/);
+        const twice = { ...listed, column: 'Deep Water', name: 'Twice' };
+        await assert.rejects(start(true, twice), /Two decks belong/);
     });
 
     test('running it again changes nothing', async () => {
