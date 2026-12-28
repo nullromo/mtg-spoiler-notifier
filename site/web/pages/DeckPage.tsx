@@ -38,7 +38,13 @@ const VIEWS: Array<{ id: View; name: string }> = [
     { id: 'primer', name: 'Primer' },
 ];
 
-type Group = { cards: DeckCard[]; empty: string; id: string; name: string };
+type Group = {
+    cards: DeckCard[];
+    empty: string;
+    id: string;
+    inDeck: boolean;
+    name: string;
+};
 
 const groupsToShow = (content: DeckContent, candidates: string[]): Group[] => {
     return [
@@ -48,18 +54,57 @@ const groupsToShow = (content: DeckContent, candidates: string[]): Group[] => {
             }),
             empty: 'No candidates',
             id: CANDIDATES,
+            inDeck: false,
             name: 'Candidates',
         },
         {
             cards: content.commander,
             empty: 'No commander',
             id: COMMANDER,
+            inDeck: true,
             name: 'Commander',
         },
         ...content.sections.map((section) => {
             return { ...section, empty: 'No cards' };
         }),
     ];
+};
+
+const isFixed = (group: Group) => {
+    return group.id === CANDIDATES || group.id === COMMANDER;
+};
+
+const countCards = (cards: DeckCard[]) => {
+    return cards.reduce((total, card) => {
+        return total + card.quantity;
+    }, 0);
+};
+
+const GroupOptions = ({ groups }: { groups: Group[] }) => {
+    const options = (listed: Group[]) => {
+        return listed.map((group) => {
+            return (
+                <option key={group.id} value={group.id}>
+                    {group.name}
+                </option>
+            );
+        });
+    };
+    const outside = groups.filter((group) => {
+        return !group.inDeck && !isFixed(group);
+    });
+    return (
+        <>
+            {options(
+                groups.filter((group) => {
+                    return !outside.includes(group);
+                }),
+            )}
+            {outside.length > 0 && (
+                <optgroup label='Not in the deck'>{options(outside)}</optgroup>
+            )}
+        </>
+    );
 };
 
 const plural = (count: number) => {
@@ -242,12 +287,9 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
             : {};
     };
 
-    const heading = (group: Group, index: number) => {
-        const fixed = group.id === CANDIDATES || group.id === COMMANDER;
-        const count = group.cards.reduce((total, card) => {
-            return total + card.quantity;
-        }, 0);
-        if (!editing || fixed) {
+    const heading = (group: Group) => {
+        const count = countCards(group.cards);
+        if (!editing || isFixed(group)) {
             return (
                 <header className='group-head'>
                     <h2>{group.name}</h2>
@@ -264,6 +306,9 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 </header>
             );
         }
+        const sameSide = content.sections.filter((section) => {
+            return section.inDeck === group.inDeck;
+        });
         return (
             <header className='group-head'>
                 <input
@@ -283,8 +328,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 <span>{count}</span>
                 <button
                     aria-label={`Move ${group.name} up`}
-                    // the candidates and the commander stay on top
-                    disabled={index === 2}
+                    disabled={sameSide[0]?.id === group.id}
                     onClick={() => {
                         change((current) => {
                             return moveSection(current, group.id, -1);
@@ -296,7 +340,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 </button>
                 <button
                     aria-label={`Move ${group.name} down`}
-                    disabled={index === groups.length - 1}
+                    disabled={sameSide.at(-1)?.id === group.id}
                     onClick={() => {
                         change((current) => {
                             return moveSection(current, group.id, 1);
@@ -306,6 +350,25 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 >
                     {'\u2193'}
                 </button>
+                <label className='in-deck'>
+                    <input
+                        checked={group.inDeck}
+                        onChange={(event) => {
+                            changeSections((sections) => {
+                                return sections.map((section) => {
+                                    return section.id === group.id
+                                        ? {
+                                              ...section,
+                                              inDeck: event.target.checked,
+                                          }
+                                        : section;
+                                });
+                            });
+                        }}
+                        type='checkbox'
+                    />
+                    In the deck
+                </label>
                 {count === 0 && (
                     <button
                         className='link'
@@ -367,17 +430,11 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 value=''
             >
                 <option value=''>Move to</option>
-                {groups
-                    .filter((other) => {
+                <GroupOptions
+                    groups={groups.filter((other) => {
                         return other.id !== group.id;
-                    })
-                    .map((other) => {
-                        return (
-                            <option key={other.id} value={other.id}>
-                                {other.name}
-                            </option>
-                        );
                     })}
+                />
                 <option value={REMOVE}>Remove</option>
             </select>
         );
@@ -469,39 +526,84 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         </section>
     );
 
-    const groupSections = groups
-        .map((group, index) => {
-            return { group, index };
-        })
-        // an empty part matters only while there is something to put in it
-        .filter(({ group }) => {
-            return editing || group.cards.length > 0 || group.id === CANDIDATES;
-        })
-        .map(({ group, index }) => {
-            return (
-                <section
-                    aria-label={group.name}
-                    className={
-                        group.id === CANDIDATES ? 'group candidates' : 'group'
-                    }
-                    key={group.id}
-                    {...dropProps(group)}
-                >
-                    {heading(group, index)}
-                    {group.cards.length === 0 ? (
-                        <p className='group-empty'>{group.empty}</p>
-                    ) : (
-                        <ul className={view === 'list' ? 'rows' : 'pictures'}>
-                            {group.cards.map((card) => {
-                                return view === 'list'
-                                    ? row(group, card)
-                                    : picture(group, card);
-                            })}
-                        </ul>
-                    )}
+    const groupSection = (group: Group) => {
+        return (
+            <section
+                aria-label={group.name}
+                className={
+                    group.id === CANDIDATES ? 'group candidates' : 'group'
+                }
+                key={group.id}
+                {...dropProps(group)}
+            >
+                {heading(group)}
+                {group.cards.length === 0 ? (
+                    <p className='group-empty'>{group.empty}</p>
+                ) : (
+                    <ul className={view === 'list' ? 'rows' : 'pictures'}>
+                        {group.cards.map((card) => {
+                            return view === 'list'
+                                ? row(group, card)
+                                : picture(group, card);
+                        })}
+                    </ul>
+                )}
+            </section>
+        );
+    };
+    const newSection = (inDeck: boolean) => {
+        return editing ? (
+            <button
+                aria-label={
+                    inDeck
+                        ? 'New section in the deck'
+                        : 'New section not in the deck'
+                }
+                className='outline new-section'
+                onClick={() => {
+                    change((current) => {
+                        return addSection(current, inDeck);
+                    });
+                }}
+                type='button'
+            >
+                New section
+            </button>
+        ) : null;
+    };
+    // an empty part matters only while there is something to put in it
+    const visible = groups.filter((group) => {
+        return editing || group.cards.length > 0 || group.id === CANDIDATES;
+    });
+    const outside = visible.filter((group) => {
+        return !group.inDeck && !isFixed(group);
+    });
+    const groupSections = (
+        <>
+            {visible
+                .filter((group) => {
+                    return !outside.includes(group);
+                })
+                .map(groupSection)}
+            {newSection(true)}
+            {(editing || outside.length > 0) && (
+                <section aria-label='Not in the deck' className='outside'>
+                    <header className='outside-head'>
+                        <h2>Not in the deck</h2>
+                        <span>
+                            {plural(
+                                outside.reduce((total, group) => {
+                                    return total + countCards(group.cards);
+                                }, 0),
+                            )}
+                        </span>
+                    </header>
+                    {outside.map(groupSection)}
+                    {newSection(false)}
                 </section>
-            );
-        });
+            )}
+        </>
+    );
 
     return (
         // nothing can be changed during a save, because saving ends the editing
@@ -657,23 +759,8 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                             }}
                             value={target}
                         >
-                            {groups.map((group) => {
-                                return (
-                                    <option key={group.id} value={group.id}>
-                                        {group.name}
-                                    </option>
-                                );
-                            })}
+                            <GroupOptions groups={groups} />
                         </select>
-                        <button
-                            className='outline'
-                            onClick={() => {
-                                change(addSection);
-                            }}
-                            type='button'
-                        >
-                            New section
-                        </button>
                     </div>
                 )}
             </div>

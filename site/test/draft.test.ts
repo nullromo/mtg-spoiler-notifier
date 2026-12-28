@@ -43,9 +43,10 @@ const deck: Deck = {
                     { name: 'Forest', quantity: 8 },
                 ],
                 id: 's1',
+                inDeck: true,
                 name: 'Lands',
             },
-            { cards: [], id: 's2', name: 'Spells' },
+            { cards: [], id: 's2', inDeck: true, name: 'Spells' },
         ],
     }),
     id: 'deck',
@@ -122,7 +123,7 @@ describe('editing a deck', () => {
     });
 
     test('sections can be added and moved', () => {
-        const draft = moveSection(addSection(startDraft(deck)), 's3', -1);
+        const draft = moveSection(addSection(startDraft(deck), true), 's3', -1);
         const order = (current: typeof draft) => {
             return current.content.sections.map((section) => {
                 return section.id;
@@ -134,6 +135,24 @@ describe('editing a deck', () => {
             's1',
             's2',
         ]);
+    });
+
+    test('a section only trades places with ones on the same side', () => {
+        // s1 and s2 are in the deck, s3 and s5 are not, and s4 is
+        const draft = [false, true, false].reduce(addSection, startDraft(deck));
+        const order = (current: typeof draft) => {
+            return current.content.sections
+                .map((section) => {
+                    return section.id;
+                })
+                .join(' ');
+        };
+        assert.equal(order(draft), 's1 s2 s3 s4 s5');
+        assert.equal(order(moveSection(draft, 's4', -1)), 's1 s4 s3 s2 s5');
+        assert.equal(order(moveSection(draft, 's5', -1)), 's1 s2 s5 s4 s3');
+        // the first and the last ones stay
+        assert.equal(order(moveSection(draft, 's3', -1)), order(draft));
+        assert.equal(order(moveSection(draft, 's4', 1)), order(draft));
     });
 
     test('a draft is kept in the browser, which can refuse to', () => {
@@ -158,6 +177,11 @@ describe('editing a deck', () => {
         use(storage);
         const draft = startDraft(deck);
         keepDraft('deck', draft);
+        assert.deepEqual(findDraft('deck'), draft);
+        // a section that does not say which side it is on is in the deck
+        stored.forEach((text, key) => {
+            stored.set(key, text.replaceAll('"inDeck":true,', ''));
+        });
         assert.deepEqual(findDraft('deck'), draft);
         keepDraft('deck', null);
         assert.equal(findDraft('deck'), null);

@@ -731,6 +731,18 @@ nav .nav-end {
     background: #fff0bd;
 }
 
+.outline-outside {
+    margin-top: 18px;
+    border-top: 2px dashed var(--border);
+    background: #eef0f5;
+}
+
+.outline-outside > p {
+    padding: 12px 16px 0;
+    color: var(--muted);
+    font-weight: 600;
+}
+
 .quantity {
     flex: none;
     width: 24px;
@@ -960,6 +972,37 @@ nav .nav-end {
     color: #5c4a12;
 }
 
+.outside {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin-top: 10px;
+    padding: 16px;
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    background: #eef0f5;
+}
+
+.outside-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    color: var(--muted);
+}
+
+.new-section {
+    align-self: flex-start;
+}
+
+.in-deck {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    white-space: nowrap;
+}
+
 .group-head,
 .notes h2,
 .rule {
@@ -975,7 +1018,7 @@ nav .nav-end {
     color: var(--muted);
 }
 
-.group-head input {
+.group-head input:not([type='checkbox']) {
     flex: 0 1 260px;
     height: 38px;
     padding: 0 10px;
@@ -1015,6 +1058,10 @@ nav .nav-end {
 
 .candidates .rows li {
     border-bottom-color: #ead795;
+}
+
+.outside .rows li {
+    border-bottom-color: #d5d9e3;
 }
 
 .card-name {

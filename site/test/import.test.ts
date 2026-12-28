@@ -98,7 +98,7 @@ describe('importing', async () => {
             ['Colorless', 'Deep Water', 'Idea', 'Unlisted'],
         );
         const deck = await person.ok<Deck>('GET', `/api/decks/${made[1]?.id}`);
-        assert.deepEqual(deck.candidates, ['Shark', 'Ponder', 'Negate']);
+        assert.deepEqual(deck.candidates, ['Shark', 'Ponder']);
         assert.equal(
             deck.content.notes,
             'first line\nsecond line\nNot found while importing: Nonsense',
@@ -107,7 +107,14 @@ describe('importing', async () => {
             {
                 cards: [{ name: 'Island', quantity: 9 }],
                 id: 's1',
+                inDeck: true,
                 name: 'Lands',
+            },
+            {
+                cards: [{ name: 'Negate', quantity: 1 }],
+                id: 's2',
+                inDeck: false,
+                name: 'Maybeboard',
             },
         ]);
     });

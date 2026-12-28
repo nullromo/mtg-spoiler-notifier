@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { sql } from 'kysely';
-import { deckChanges, fits } from '../shared/decks.ts';
+import {
+    deckChanges,
+    deckSize,
+    fits,
+    whereIn,
+    withDefaultSections,
+} from '../shared/decks.ts';
 import { parseDeckText } from '../shared/deckText.ts';
 import type {
     Deck,
@@ -11,8 +17,9 @@ import type {
     Profile,
     VersionSummary,
 } from '../shared/types.ts';
+import { migrate } from '../server/database.ts';
 import type { Visitor } from './support.ts';
-import { content, startSite } from './support.ts';
+import { content, createDatabase, startSite } from './support.ts';
 
 const section = (id: string, ...cards: Array<[number, string]>) => {
     return {
@@ -20,8 +27,13 @@ const section = (id: string, ...cards: Array<[number, string]>) => {
             return { name, quantity };
         }),
         id,
+        inDeck: true,
         name: id,
     };
+};
+
+const outside = (id: string, ...cards: Array<[number, string]>) => {
+    return { ...section(id, ...cards), inDeck: false };
 };
 
 describe('deck rules', () => {
@@ -48,6 +60,42 @@ describe('deck rules', () => {
         });
         assert.deepEqual(deckChanges(before, after), { added: 3, cut: 0 });
         assert.deepEqual(deckChanges(after, before), { added: 0, cut: 3 });
+    });
+
+    test('cards in a section that is not in the deck do not count', () => {
+        const before = content({
+            commander: [{ name: 'Arixmethes', quantity: 1 }],
+            sections: [section('a', [9, 'Island']), outside('b', [4, 'Shark'])],
+        });
+        assert.equal(deckSize(before), 10);
+        const after = content({
+            commander: before.commander,
+            sections: [
+                section('a', [7, 'Island']),
+                outside('b', [2, 'Island']),
+            ],
+        });
+        assert.deepEqual(deckChanges(before, after), { added: 0, cut: 2 });
+    });
+
+    test('every deck starts with a section on each side', () => {
+        const names = (sections: Parameters<typeof withDefaultSections>[0]) => {
+            return withDefaultSections(sections).map(({ inDeck, name }) => {
+                return [name, inDeck];
+            });
+        };
+        assert.deepEqual(names([]), [
+            ['Main', true],
+            ['Maybeboard', false],
+        ]);
+        assert.deepEqual(names([section('Lands')]), [
+            ['Lands', true],
+            ['Maybeboard', false],
+        ]);
+        assert.deepEqual(names([outside('Cuts')]), [
+            ['Main', true],
+            ['Cuts', false],
+        ]);
     });
 });
 
@@ -267,10 +315,19 @@ describe('decks', async () => {
             });
         };
         assert.deepEqual(await parse({}), {
-            candidates: ['Shark'],
+            candidates: [],
             commander: [{ name: 'Arixmethes', quantity: 1 }],
             sections: [
-                { cards: [{ name: 'Negate', quantity: 1 }], name: 'Spells' },
+                {
+                    cards: [{ name: 'Negate', quantity: 1 }],
+                    inDeck: true,
+                    name: 'Spells',
+                },
+                {
+                    cards: [{ name: 'Shark', quantity: 1 }],
+                    inDeck: false,
+                    name: 'Maybeboard',
+                },
             ],
             unmatched: [
                 { suggestion: 'Ponder', text: 'Pondr' },
@@ -299,6 +356,50 @@ describe('decks', async () => {
         assert.deepEqual(deck?.cards, ['Arixmethes', 'Island']);
     });
 
+    test('sections that are not in the deck are kept apart from it', async () => {
+        const id = await create(
+            {
+                name: 'Two sides',
+                sections: [
+                    section('Main', [3, 'Island']),
+                    outside('Maybeboard', [2, 'Negate'], [1, 'Island']),
+                ],
+            },
+            ['Ponder', 'Negate'],
+        );
+        const deck = await read(id);
+        assert.deepEqual(
+            deck.content.sections.map((stored) => {
+                return stored.inDeck;
+            }),
+            [true, false],
+        );
+        assert.deepEqual(deck.candidates, ['Ponder', 'Negate']);
+        // their cards are looked up like any others
+        assert.equal(deck.cards.Negate?.name, 'Negate');
+        const [version] = await person.ok<VersionSummary[]>(
+            'GET',
+            `/api/decks/${id}/versions`,
+        );
+        assert.equal(version?.size, 3);
+        const listed = (
+            await person.ok<DeckSummary[]>('GET', '/api/decks')
+        ).find((other) => {
+            return other.id === id;
+        });
+        assert.ok(listed);
+        assert.deepEqual(listed.cards, ['Island']);
+        assert.deepEqual(listed.outside, [
+            { cards: ['Negate', 'Island'], name: 'Maybeboard' },
+        ]);
+        assert.equal(whereIn(listed, 'Island'), 'In the deck, Maybeboard');
+        assert.equal(
+            whereIn(listed, 'Negate'),
+            'In Maybeboard, the candidates',
+        );
+        assert.equal(whereIn(listed, 'Shark'), null);
+    });
+
     test('a deleted deck is gone', async () => {
         const id = await create({ name: 'Doomed' }, ['Negate']);
         await person.ok('DELETE', `/api/decks/${id}`);
@@ -310,6 +411,65 @@ describe('decks', async () => {
                 return deck.name !== 'Doomed';
             }),
         );
+    });
+});
+
+describe('decks from before sections could be outside of the deck', async () => {
+    const database = await createDatabase('0001-initial');
+
+    test('all of their sections are in the deck', async () => {
+        await sql`
+            insert into users (email, username, password_hash, inbox_start)
+            values ('ana@example.com', 'ana', '', now())
+        `.execute(database);
+        const old = JSON.stringify({
+            colors: null,
+            commander: [],
+            name: 'Old',
+            notes: '',
+            primer: '',
+            sections: [
+                {
+                    cards: [{ name: 'Island', quantity: 9 }],
+                    id: 's1',
+                    name: 'Lands',
+                },
+                { cards: [], id: 's2', name: 'Spells' },
+            ],
+        });
+        const empty = JSON.stringify(content({ name: 'Empty' }));
+        await sql`
+            insert into decks (id, user_id, content)
+            values ('old', 1, ${old}), ('empty', 1, ${empty})
+        `.execute(database);
+        await sql`
+            insert into versions (deck_id, number, content, size)
+            values ('old', 1, ${old}, 9)
+        `.execute(database);
+        await migrate(database);
+        const decks = await database
+            .selectFrom('decks')
+            .select(['card_names', 'content', 'outside'])
+            .orderBy('id', 'desc')
+            .execute();
+        assert.deepEqual(decks[0]?.card_names, ['Island']);
+        assert.deepEqual(decks[0].outside, []);
+        assert.deepEqual(decks[1]?.content.sections, []);
+        const version = await database
+            .selectFrom('versions')
+            .select('content')
+            .executeTakeFirstOrThrow();
+        [decks[0].content, version.content].forEach(({ sections }) => {
+            assert.deepEqual(sections, [
+                {
+                    cards: [{ name: 'Island', quantity: 9 }],
+                    id: 's1',
+                    inDeck: true,
+                    name: 'Lands',
+                },
+                { cards: [], id: 's2', inDeck: true, name: 'Spells' },
+            ]);
+        });
     });
 });
 
@@ -332,12 +492,43 @@ describe('limits on decks', async () => {
                             return { name, quantity: 1 };
                         }),
                         id: 'b',
+                        inDeck: false,
                         name: 'b',
                     },
                 ],
             }),
         });
         assert.equal(answer.status, 400);
+    });
+
+    test('an account can only have so many cards in all', async () => {
+        const collector = await site.signUp('collector');
+        const draft = {
+            candidates: [],
+            content: content({
+                sections: [
+                    outside(
+                        'a',
+                        ...names.slice(1).map((name): [number, string] => {
+                            return [1, name];
+                        }),
+                    ),
+                ],
+            }),
+        };
+        const { id } = await collector.ok<{ id: string }>(
+            'POST',
+            '/api/decks',
+            draft,
+        );
+        await sql`
+            insert into decks (id, user_id, content)
+            select 'full' || number, user_id, content
+            from decks, generate_series(1, 49) as number
+            where id = ${id}
+        `.execute(site.database);
+        const answer = await collector.send('POST', '/api/decks', draft);
+        assert.equal(answer.status, 409);
     });
 
     test('an account can only have so many decks', async () => {

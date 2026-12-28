@@ -26,7 +26,9 @@ export const checkLimits = async (transaction: AnyDatabase, userID: number) => {
             (select count(*) from decks where user_id = ${userID})::int
                 as decks,
             (
-                select coalesce(sum(jsonb_array_length(card_names)), 0)
+                select coalesce(sum(jsonb_array_length(
+                    jsonb_path_query_array(content, '$.sections[*].cards[*]')
+                )), 0)
                 from decks
                 where user_id = ${userID}
             )::int as cards,

@@ -1,4 +1,4 @@
-import type { DeckCard, DeckContent } from './types.ts';
+import type { DeckCard, DeckContent, Section } from './types.ts';
 
 // The plain text that deckstats and most other deck sites read and write: one
 // card to a line, with "//" in front of a heading
@@ -6,11 +6,15 @@ import type { DeckCard, DeckContent } from './types.ts';
 export type DeckText = {
     candidates: string[];
     commander: DeckCard[];
-    sections: Array<{ cards: DeckCard[]; name: string }>;
+    sections: Array<Omit<Section, 'id'>>;
 };
 
 const DEFAULT_SECTION = 'Main';
 const SIDEBOARD = 'Sideboard';
+// headings that deck sites use for cards that are not in the deck
+const OUTSIDE = /^(maybeboard|sideboard)$/i;
+// what is written behind the other headings of that kind
+const OUTSIDE_MARK = ' (not in the deck)';
 
 const readLine = (raw: string) => {
     // one space at a time, because the patterns below would take very long on
@@ -55,10 +59,16 @@ export const mergeCards = (cards: DeckCard[]) => {
 export const parseDeckText = (text: string): DeckText => {
     const candidates = new Set<string>();
     const commanders: DeckCard[] = [];
-    const sections = new Map<string, { cards: DeckCard[]; name: string }>();
-    const addToSection = (name: string, card: DeckCard) => {
-        const key = name.toLowerCase();
-        const section = sections.get(key) ?? { cards: [], name };
+    const sections = new Map<string, Omit<Section, 'id'>>();
+    const addToSection = (title: string, card: DeckCard) => {
+        const key = title.toLowerCase();
+        const marked = key.endsWith(OUTSIDE_MARK);
+        const name = marked ? title.slice(0, -OUTSIDE_MARK.length) : title;
+        const section = sections.get(key) ?? {
+            cards: [],
+            inDeck: !marked && !OUTSIDE.test(name),
+            name,
+        };
         section.cards.push(card);
         sections.set(key, section);
     };
@@ -79,7 +89,7 @@ export const parseDeckText = (text: string): DeckText => {
         }
         if (commander || /^commanders?$/i.test(heading)) {
             commanders.push({ name, quantity });
-        } else if (/^(maybeboard|candidates)$/i.test(heading)) {
+        } else if (/^candidates$/i.test(heading)) {
             candidates.add(name);
         } else {
             addToSection(sideboard ? SIDEBOARD : heading, { name, quantity });
@@ -109,12 +119,16 @@ export const formatDeckText = (content: DeckContent, candidates: string[]) => {
                 return section.cards.length > 0;
             })
             .map((section) => {
-                return [`//${section.name}`, ...lines(section.cards)];
+                const mark =
+                    section.inDeck || OUTSIDE.test(section.name)
+                        ? ''
+                        : OUTSIDE_MARK;
+                return [`//${section.name}${mark}`, ...lines(section.cards)];
             }),
         ...(candidates.length > 0
             ? [
                   [
-                      '//Maybeboard',
+                      '//Candidates',
                       ...candidates.map((name) => {
                           return `1 ${name}`;
                       }),

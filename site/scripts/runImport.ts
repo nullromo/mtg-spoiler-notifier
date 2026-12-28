@@ -1,4 +1,5 @@
 import { normalizeName } from '../shared/cardNames.ts';
+import { withDefaultSections } from '../shared/decks.ts';
 import type {
     Deck,
     DeckSummary,
@@ -146,10 +147,7 @@ export const runImport = async (call: Call, options: Options) => {
         if (!create) {
             continue;
         }
-        const sections =
-            parsed === null || parsed.sections.length === 0
-                ? [{ cards: [], name: 'Main' }]
-                : parsed.sections;
+        const sections = withDefaultSections(parsed?.sections ?? []);
         const { id } = await call<{ id: string }>('POST', '/decks', {
             candidates: all,
             content: {

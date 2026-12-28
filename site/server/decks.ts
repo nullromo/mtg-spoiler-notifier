@@ -48,6 +48,7 @@ export const contentSchema: z.ZodType<DeckContent> = z.object({
             z.object({
                 cards: deckCards,
                 id: z.string().min(1).max(50),
+                inDeck: z.boolean().default(true),
                 name: z.string().trim().max(100, 'A section name is too long.'),
             }),
         )
@@ -500,6 +501,7 @@ export const listDecks = async (
             'commanders',
             'id',
             'name',
+            'outside',
             'saved_at',
         ])
         .where('user_id', '=', userID)
@@ -539,6 +541,14 @@ export const listDecks = async (
                 filedAt: waiting.at(-1)?.filed_at.toISOString() ?? null,
                 id: deck.id,
                 name: deck.name,
+                outside: deck.outside.map((section) => {
+                    return {
+                        cards: section.cards.map((card) => {
+                            return card.name;
+                        }),
+                        name: section.name,
+                    };
+                }),
                 savedAt: deck.saved_at.toISOString(),
             };
         })
@@ -631,7 +641,7 @@ export const matchDeckText = async (
         ],
         commander: match(text.commander),
         sections: text.sections.map((section) => {
-            return { cards: match(section.cards), name: section.name };
+            return { ...section, cards: match(section.cards) };
         }),
         unmatched: missing.map((name) => {
             return { suggestion: suggestions.get(name) ?? null, text: name };

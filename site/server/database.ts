@@ -7,7 +7,7 @@ import type {
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import { Migrator } from 'kysely/migration';
 import pg from 'pg';
-import type { Color, DeckContent } from '../shared/types.ts';
+import type { Color, DeckContent, Section } from '../shared/types.ts';
 
 export type Tables = {
     // every card the notifier has delivered, once each. An account's inbox is
@@ -39,7 +39,7 @@ export type Tables = {
         url: string;
     };
     decks: {
-        // the names in all of the sections
+        // the names in the sections that are in the deck
         card_names: GeneratedAlways<string[]>;
         colors: GeneratedAlways<Color[] | null>;
         commanders: GeneratedAlways<string[]>;
@@ -47,6 +47,8 @@ export type Tables = {
         created_at: Generated<Date>;
         id: string;
         name: GeneratedAlways<string>;
+        // the sections that are not in the deck
+        outside: GeneratedAlways<Section[]>;
         saved_at: Generated<Date>;
         user_id: number;
         version: Generated<number>;
@@ -196,12 +198,44 @@ const initial = `
     create table settings (key text primary key, value text not null);
 `;
 
+const markSections = (table: 'decks' | 'versions') => {
+    return `
+        update ${table} set content = jsonb_set(content, '{sections}', (
+            select coalesce(
+                jsonb_agg('{"inDeck": true}'::jsonb || section order by position),
+                '[]'
+            )
+            from jsonb_array_elements(content -> 'sections')
+                with ordinality as listed (section, position)
+        ));
+    `;
+};
+
+const sectionsOutside = `
+    ${markSections('decks')}
+    ${markSections('versions')}
+    alter table decks
+        alter column card_names set expression as (jsonb_path_query_array(
+            content, '$.sections[*] ? (@.inDeck == true).cards[*].name'
+        )),
+        add column outside jsonb not null generated always as (
+            jsonb_path_query_array(
+                content, '$.sections[*] ? (@.inDeck == false)'
+            )
+        ) stored;
+`;
+
 // Run in order of name when the server starts. The name is what records that a
 // migration has run, so one that has shipped cannot be renamed or edited
 const migrations = {
     '0001-initial': {
         up: async (database: Kysely<unknown>) => {
             await sql.raw(initial).execute(database);
+        },
+    },
+    '0002-sections-outside': {
+        up: async (database: Kysely<unknown>) => {
+            await sql.raw(sectionsOutside).execute(database);
         },
     },
 };
@@ -222,15 +256,21 @@ export const connect = (databaseURL: string): Database => {
     return new Kysely<Tables>({ dialect: new PostgresDialect({ pool }) });
 };
 
-export const migrate = async (database: Database) => {
-    const { error, results } = await new Migrator({
+export const migrate = async (
+    database: Database,
+    last?: keyof typeof migrations,
+) => {
+    const migrator = new Migrator({
         db: database,
         provider: {
             getMigrations: () => {
                 return Promise.resolve(migrations);
             },
         },
-    }).migrateToLatest();
+    });
+    const { error, results } = await (last === undefined
+        ? migrator.migrateToLatest()
+        : migrator.migrateTo(last));
     if (error !== undefined) {
         throw error instanceof Error
             ? error

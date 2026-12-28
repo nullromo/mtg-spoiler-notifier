@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fits } from '../../shared/decks.ts';
+import { fits, whereIn } from '../../shared/decks.ts';
 import type { Card, Deck, DeckSummary } from '../../shared/types.ts';
 import { useLoad } from '../hooks.ts';
 import { imageURL } from './card.tsx';
@@ -188,11 +188,7 @@ export const DeckPicker = ({
                         </label>
                     )}
                     {listed.map((deck) => {
-                        const state = deck.cards.includes(card.name)
-                            ? 'In the deck'
-                            : deck.candidates.includes(card.name)
-                              ? 'Already a candidate'
-                              : null;
+                        const state = whereIn(deck, card.name);
                         return (
                             <div
                                 className={`pick ${chosen.has(deck.id) ? 'picked' : ''}`}

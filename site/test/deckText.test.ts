@@ -26,11 +26,24 @@ describe('reading deck text', () => {
             ].join('\r\n'),
         );
         assert.deepEqual(deck, {
-            candidates: ['Loch Mare'],
+            candidates: [],
             commander: [{ name: 'Arixmethes, Slumbering Isle', quantity: 1 }],
             sections: [
-                { cards: [{ name: 'Island', quantity: 21 }], name: 'Lands' },
-                { cards: [{ name: 'Negate', quantity: 1 }], name: 'Sideboard' },
+                {
+                    cards: [{ name: 'Island', quantity: 21 }],
+                    inDeck: true,
+                    name: 'Lands',
+                },
+                {
+                    cards: [{ name: 'Negate', quantity: 1 }],
+                    inDeck: false,
+                    name: 'Sideboard',
+                },
+                {
+                    cards: [{ name: 'Loch Mare', quantity: 2 }],
+                    inDeck: false,
+                    name: 'Maybeboard',
+                },
             ],
         });
     });
@@ -76,26 +89,29 @@ describe('reading deck text', () => {
     });
 
     test('what is written can be read back', () => {
+        const named = (name: string, inDeck: boolean) => {
+            return { cards: [{ name: 'Island', quantity: 9 }], inDeck, name };
+        };
         const deck = {
             candidates: ['Loch Mare'],
             commander: [{ name: 'Fire // Ice', quantity: 1 }],
             sections: [
-                { cards: [{ name: 'Island', quantity: 9 }], name: 'Lands' },
+                named('Lands', true),
+                named('Maybeboard', false),
+                named('Cuts', false),
             ],
         };
         const text = formatDeckText(
             content({
                 commander: deck.commander,
-                sections: [
-                    {
-                        cards: deck.sections[0]?.cards ?? [],
-                        id: 'a',
-                        name: 'Lands',
-                    },
-                ],
+                sections: deck.sections.map((section) => {
+                    return { ...section, id: section.name };
+                }),
             }),
             deck.candidates,
         );
+        assert.match(text, /^\/\/Maybeboard$/m);
+        assert.match(text, /^\/\/Cuts \(not in the deck\)$/m);
         assert.deepEqual(parseDeckText(text), deck);
     });
 });

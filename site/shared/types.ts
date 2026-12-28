@@ -26,7 +26,14 @@ export type Box = 'inbox' | 'spam';
 
 export type DeckCard = { name: string; quantity: number };
 
-export type Section = { cards: DeckCard[]; id: string; name: string };
+export type Section = {
+    cards: DeckCard[];
+    id: string;
+    // cards in the other sections, such as a maybeboard, are shown with the
+    // deck but do not count as part of it
+    inDeck: boolean;
+    name: string;
+};
 
 // Everything that a save replaces. Candidates are not part of it, because they
 // can be filed from another device while the deck is being edited
@@ -54,6 +61,7 @@ export type Deck = {
 
 export type DeckSummary = {
     candidates: string[];
+    // the commander and the sections that are in the deck
     cards: string[];
     colors: Color[] | null;
     commander: string | null;
@@ -61,6 +69,8 @@ export type DeckSummary = {
     filedAt: string | null;
     id: string;
     name: string;
+    // the sections that are not in the deck
+    outside: Array<{ cards: string[]; name: string }>;
     savedAt: string;
 };
 
@@ -100,6 +110,6 @@ export type MatchResult = {
 export type ParsedDeck = {
     candidates: string[];
     commander: DeckCard[];
-    sections: Array<{ cards: DeckCard[]; name: string }>;
+    sections: Array<Omit<Section, 'id'>>;
     unmatched: Unmatched[];
 };

@@ -32,11 +32,16 @@ export const DeckList = ({
     const wanted = query.trim().toLowerCase();
     const listed = decks
         .filter((deck) => {
-            return [deck.name, ...deck.cards, ...deck.candidates].some(
-                (name) => {
-                    return name.toLowerCase().includes(wanted);
-                },
-            );
+            return [
+                deck.name,
+                ...deck.cards,
+                ...deck.outside.flatMap((section) => {
+                    return section.cards;
+                }),
+                ...deck.candidates,
+            ].some((name) => {
+                return name.toLowerCase().includes(wanted);
+            });
         })
         .sort(SORTS[sort]);
     return (

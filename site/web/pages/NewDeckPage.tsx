@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { withDefaultSections } from '../../shared/decks.ts';
 import type { Color, ParsedDeck, Unmatched } from '../../shared/types.ts';
 import { api } from '../api.ts';
 import { useAction, useTitle } from '../hooks.ts';
 import { IdentityPicker } from '../parts/colors.tsx';
 import { ErrorText } from '../parts/feedback.tsx';
 import { Corrections, correctionFor } from '../parts/PasteNames.tsx';
-
-const STARTING_SECTIONS = ['Creatures', 'Spells', 'Lands'];
 
 export const NewDeckPage = () => {
     useTitle('New deck');
@@ -49,12 +48,6 @@ export const NewDeckPage = () => {
         const filled = deck.sections.filter((section) => {
             return section.cards.length > 0;
         });
-        const sections =
-            filled.length > 0
-                ? filled
-                : STARTING_SECTIONS.map((title) => {
-                      return { cards: [], name: title };
-                  });
         const { id } = await api<{ id: string }>('POST', '/decks', {
             candidates: deck.candidates,
             content: {
@@ -63,7 +56,7 @@ export const NewDeckPage = () => {
                 name,
                 notes: '',
                 primer: '',
-                sections: sections.map((section, index) => {
+                sections: withDefaultSections(filled).map((section, index) => {
                     return { ...section, id: `s${index + 1}` };
                 }),
             },

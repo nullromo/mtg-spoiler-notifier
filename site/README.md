@@ -87,7 +87,8 @@ Environment of the service, and deploy it.
 Backups are encrypted with a key that is not stored in this repo, and they
 cannot be read without it. To restore one, use Restore on the Backups tab of the
 service in Dokploy. That replaces everything in the database, so back up the
-current state first.
+current state first. Deploy the site again afterward, because the backup can be
+from before a migration, and migrations only run when the server starts.
 
 ## Importing decks
 

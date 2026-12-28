@@ -133,14 +133,17 @@ _Avoid_: Deck list, list
 
 **Section**:
 A group of cards within a deck, defined and labeled by its owner, such as lands
-or ramp. Candidates are not a section, because sections hold what is in the
-deck.
+or ramp. Each one is either in the deck or not in the deck. Cards in a section
+that is not in the deck, such as a maybeboard or a sideboard, are shown apart
+from it and do not count toward its size. A new deck has one of each, called
+Main and Maybeboard. Candidates are not a section.
 _Avoid_: Category, tag, board
 
 **Candidate**:
 A card filed under a deck that its owner has not decided on yet. It is shown
 with the deck but is not part of it, and it stays until the owner moves it into
-a section or removes it.
+a section or removes it. Candidates arrive by being filed, while the owner
+arranges the sections that are not in the deck by hand.
 _Avoid_: Maybe, considering, sideboard, suggestion
 
 **Commander**:

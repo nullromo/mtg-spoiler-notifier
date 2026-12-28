@@ -1,4 +1,10 @@
-import type { Card, Deck, DeckCard, DeckContent } from '../../shared/types.ts';
+import type {
+    Card,
+    Deck,
+    DeckCard,
+    DeckContent,
+    Section,
+} from '../../shared/types.ts';
 
 // A deck that is being edited. It is also kept in the browser, so closing the
 // page or losing the connection does not lose the changes
@@ -162,7 +168,7 @@ export const setQuantity = (
     });
 };
 
-export const addSection = (draft: Draft): Draft => {
+export const addSection = (draft: Draft, inDeck: boolean): Draft => {
     const taken = draft.content.sections.map((section) => {
         return section.id;
     });
@@ -176,21 +182,36 @@ export const addSection = (draft: Draft): Draft => {
             ...draft.content,
             sections: [
                 ...draft.content.sections,
-                { cards: [], id: `s${number}`, name: 'New section' },
+                { cards: [], id: `s${number}`, inDeck, name: 'New section' },
             ],
         },
     };
 };
 
+// Trades places with the nearest section on the same side, because the ones that
+// are in the deck are shown apart from the ones that are not
 export const moveSection = (draft: Draft, id: string, step: -1 | 1): Draft => {
     const sections = [...draft.content.sections];
     const from = sections.findIndex((section) => {
         return section.id === id;
     });
-    const [section] = sections.splice(from, 1);
-    if (section !== undefined) {
-        sections.splice(Math.max(from + step, 0), 0, section);
+    const moved = sections[from];
+    if (moved === undefined) {
+        return draft;
     }
+    let to = from + step;
+    while (
+        sections[to] !== undefined &&
+        sections[to]?.inDeck !== moved.inDeck
+    ) {
+        to += step;
+    }
+    const other = sections[to];
+    if (other === undefined) {
+        return draft;
+    }
+    sections[from] = other;
+    sections[to] = moved;
     return { ...draft, content: { ...draft.content, sections } };
 };
 
@@ -214,7 +235,18 @@ export const keepDraft = (deckID: string, draft: Draft | null) => {
 export const findDraft = (deckID: string): Draft | null => {
     try {
         const text = localStorage.getItem(storageKey(deckID));
-        return text === null ? null : (JSON.parse(text) as Draft);
+        if (text === null) {
+            return null;
+        }
+        const draft = JSON.parse(text) as Draft;
+        // drafts stay in the browser for any length of time, so the sections
+        // of one can lack this
+        const sections = draft.content.sections.map(
+            (section: Omit<Section, 'inDeck'> & Partial<Section>) => {
+                return { ...section, inDeck: section.inDeck ?? true };
+            },
+        );
+        return { ...draft, content: { ...draft.content, sections } };
     } catch {
         return null;
     }

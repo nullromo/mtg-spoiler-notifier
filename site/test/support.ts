@@ -22,7 +22,9 @@ const serverURL = () => {
     return url;
 };
 
-export const createDatabase = async (): Promise<Database> => {
+export const createDatabase = async (
+    lastMigration?: Parameters<typeof migrate>[1],
+): Promise<Database> => {
     const name = `test_${randomBytes(6).toString('hex')}`;
     const admin = new pg.Client({ connectionString: serverURL() });
     await admin.connect();
@@ -31,7 +33,7 @@ export const createDatabase = async (): Promise<Database> => {
     const url = new URL(serverURL());
     url.pathname = name;
     const database = connect(url.href);
-    await migrate(database);
+    await migrate(database, lastMigration);
     after(async () => {
         await database.destroy();
     });
