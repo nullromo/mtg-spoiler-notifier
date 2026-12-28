@@ -190,13 +190,17 @@ describe('accounts', async () => {
                     confirm(details('lou', tokens[1])),
                     confirm(details('lou2', tokens[2])),
                 ]);
+                // Asked outside of the transaction, because Postgres shows a
+                // transaction the same activity until it ends
                 let waiting = 0;
                 for (let tries = 0; tries < 200 && waiting < 2; tries += 1) {
                     await setTimeout(25);
                     const { rows } = await sql<{ count: number }>`
                         select count(*)::int as count from pg_stat_activity
                         where datname = current_database()
-                            and wait_event_type = 'Lock'`.execute(transaction);
+                            and wait_event_type = 'Lock'`.execute(
+                        site.database,
+                    );
                     waiting = rows[0]?.count ?? 0;
                 }
                 assert.equal(waiting, 2);
