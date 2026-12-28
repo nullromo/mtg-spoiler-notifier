@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import type { Session } from '../shared/types.ts';
 import { api, messageOf } from './api.ts';
 import { SessionContext, useReturn, useSession } from './hooks.ts';
@@ -48,7 +48,7 @@ const Menu = () => {
     );
 };
 
-const Pages = () => {
+export const Pages = () => {
     const { user } = useSession();
     const { pathname } = useLocation();
     return (
@@ -56,6 +56,12 @@ const Pages = () => {
             <Route element={<ConfirmPage />} path='/confirm' />
             <Route element={<ForgotPage />} path='/forgot' />
             <Route element={<ResetPage />} path='/reset' />
+            <Route
+                element={
+                    user === null ? <SignInPage /> : <Navigate replace to='/' />
+                }
+                path='/sign-in'
+            />
             <Route element={<SignUpPage />} path='/sign-up' />
             <Route
                 element={<ProfilePage key={pathname} />}
