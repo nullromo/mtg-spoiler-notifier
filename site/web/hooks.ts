@@ -147,7 +147,7 @@ export const useReturn = (action: () => Promise<void>) => {
 
 export const useTitle = (title: string) => {
     useEffect(() => {
-        document.title = `${title} - Spoiler Inbox`;
+        document.title = `${title} - Spoilerpile`;
     }, [title]);
 };
 
