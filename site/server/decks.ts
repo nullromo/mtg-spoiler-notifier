@@ -34,7 +34,14 @@ const deckCards = z
     .max(MOST_CARDS);
 
 export const contentSchema: z.ZodType<DeckContent> = z.object({
-    colors: z.array(z.enum(COLORS)).max(5).nullable(),
+    // pages that have been open for a long time send null for a deck without any
+    colors: z
+        .array(z.enum(COLORS))
+        .max(5)
+        .nullable()
+        .transform((colors) => {
+            return colors ?? [];
+        }),
     commander: deckCards,
     name: z
         .string()
@@ -122,12 +129,9 @@ const canonicalize = async (
         content: {
             ...content,
             // always in the same order, no matter how they were chosen
-            colors:
-                content.colors === null
-                    ? null
-                    : COLORS.filter((color) => {
-                          return content.colors?.includes(color);
-                      }),
+            colors: COLORS.filter((color) => {
+                return content.colors.includes(color);
+            }),
             commander: rename(content.commander),
             sections: content.sections.map((section) => {
                 return { ...section, cards: rename(section.cards) };

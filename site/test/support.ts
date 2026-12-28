@@ -63,7 +63,7 @@ export const scryfallCard = (
 
 export const content = (overrides: Partial<DeckContent> = {}): DeckContent => {
     return {
-        colors: null,
+        colors: [],
         commander: [],
         name: 'Deck',
         notes: '',

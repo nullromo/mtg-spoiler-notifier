@@ -4,6 +4,7 @@
     --empty: #eceef3;
     --ink: #16181d;
     --line: #dfe1e8;
+    --menu: 60px;
     --muted: #5a6070;
     --picked: #e9efff;
 }
@@ -185,12 +186,38 @@ input[type='checkbox'] {
 /* the menu */
 
 nav {
+    position: sticky;
+    top: 0;
+    z-index: 4;
     display: flex;
+    flex: none;
     align-items: stretch;
-    height: 60px;
+    height: var(--menu);
     padding: 0 32px;
     gap: 28px;
     border-bottom: 1px solid var(--line);
+    background: #ffffff;
+}
+
+/* A browser on a touch screen slides its address bar away when the whole page
+   scrolls, and the page changes height while it does. Here only the part below
+   the menu scrolls, so the address bar stays where it is */
+@media (pointer: coarse) {
+    html {
+        overflow: hidden;
+    }
+
+    #root {
+        display: flex;
+        flex-direction: column;
+        height: 100svh;
+    }
+
+    .screen {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+    }
 }
 
 nav a {
@@ -248,6 +275,14 @@ nav .nav-end {
 
 .bar input {
     flex: 0 1 260px;
+}
+
+.sort {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    white-space: nowrap;
 }
 
 .form {
@@ -415,7 +450,7 @@ nav .nav-end {
     gap: 12px;
     width: 100%;
     max-width: 480px;
-    height: calc(100dvh - 60px);
+    height: calc(100svh - var(--menu));
     margin: 0 auto;
     padding: 16px 16px 24px;
 }
@@ -430,7 +465,7 @@ nav .nav-end {
 
 /* everything else on the screen is 265px tall, with room for a message */
 .review-card .card-image {
-    width: min(100%, calc((100dvh - 265px) * 672 / 936));
+    width: min(100%, calc((100svh - 265px) * 672 / 936));
     margin: auto;
 }
 
@@ -483,7 +518,7 @@ nav .nav-end {
 
 .inbox-list {
     flex: 0 0 300px;
-    height: calc(100dvh - 60px);
+    height: calc(100svh - var(--menu));
     padding: 12px 0;
     border-right: 1px solid var(--line);
     overflow-y: auto;
@@ -515,7 +550,7 @@ nav .nav-end {
     display: flex;
     flex-direction: column;
     max-width: 1040px;
-    min-height: calc(100dvh - 60px);
+    min-height: calc(100svh - var(--menu));
     margin: 0 auto;
 }
 
@@ -612,14 +647,14 @@ nav .nav-end {
     flex-direction: column;
     width: 100%;
     max-width: 560px;
-    height: min(720px, 78dvh);
+    height: min(720px, 78svh);
     border-radius: 18px 18px 0 0;
     background: #ffffff;
     overflow: hidden;
 }
 
 .sheet-full {
-    height: 100dvh;
+    height: 100%;
     border-radius: 0;
 }
 
@@ -851,13 +886,13 @@ nav .nav-end {
 
 .page.deck {
     gap: 8px;
-    max-width: 1160px;
+    max-width: 1280px;
     padding-top: 0;
 }
 
 .deck-head {
     position: sticky;
-    top: 0;
+    top: var(--menu);
     z-index: 2;
     display: flex;
     flex-wrap: wrap;
@@ -873,6 +908,16 @@ nav .nav-end {
     flex-direction: column;
     gap: 6px;
     min-width: 0;
+}
+
+.back {
+    align-self: flex-start;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.back:hover {
+    text-decoration: underline;
 }
 
 .deck-title input {
@@ -977,13 +1022,18 @@ nav .nav-end {
     gap: 36px;
 }
 
-.groups {
+.groups,
+.side {
     display: flex;
     flex: 1;
     flex-direction: column;
     align-items: stretch;
     gap: 26px;
     min-width: 0;
+}
+
+.side {
+    flex: 0 0 420px;
 }
 
 .groups > .danger {
@@ -1140,10 +1190,49 @@ nav .nav-end {
     cursor: grab;
 }
 
-.preview {
-    position: sticky;
-    top: 170px;
-    flex: 0 0 300px;
+/* the card under the mouse */
+.card-popup {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.card-popup .card-image {
+    width: min(280px, 44vw, calc((100svh - 16px) * 672 / 936));
+}
+
+.card-popup .card-image img,
+.card-popup .card-text {
+    box-shadow: 0 6px 24px rgb(22 24 29 / 40%);
+}
+
+/* the card that was clicked */
+.zoom {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding: 16px;
+    border: 0;
+    background: transparent;
+}
+
+.zoom[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.zoom::backdrop {
+    background: rgb(22 24 29 / 70%);
+}
+
+.zoom .card-image {
+    width: min(100%, 420px, calc((100svh - 32px) * 672 / 936));
 }
 
 .pictures {
@@ -1151,6 +1240,10 @@ nav .nav-end {
     grid-template-columns: repeat(auto-fill, minmax(min(196px, 44%), 1fr));
     gap: 16px 14px;
     padding-top: 12px;
+}
+
+.side .pictures {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
 
 .pictures li {
@@ -1290,24 +1383,68 @@ nav .nav-end {
     font-size: 24px;
 }
 
+@media (pointer: coarse) {
+    .deck-head {
+        top: 0;
+    }
+}
+
+@media (max-width: 960px) {
+    /* the candidates are for looking at first, so they go above the deck */
+    .deck-body {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .side {
+        flex: none;
+    }
+}
+
 @media (max-width: 760px) {
+    :root {
+        --menu: 56px;
+    }
+
+    /* counts of any size have to fit beside each other */
     nav {
-        height: 56px;
         padding: 0 16px;
-        gap: 18px;
+        gap: clamp(4px, (100vw - 318px) / 4, 18px);
+        font-size: 15px;
+    }
+
+    nav a {
+        gap: 4px;
+    }
+
+    nav a span {
+        font-size: 13px;
+    }
+
+    .bar input {
+        flex: 1 0 100%;
+    }
+
+    .bar .sort {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .sort select {
+        flex: 1;
+    }
+
+    /* only for people who listen to the page */
+    .sort span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 
     .page {
         padding: 20px 16px 40px;
-    }
-
-    .review,
-    .spam {
-        min-height: calc(100dvh - 56px);
-    }
-
-    .review {
-        height: calc(100dvh - 56px);
     }
 
     .inbox-list {
@@ -1332,25 +1469,6 @@ nav .nav-end {
 
     .deck-buttons {
         flex-wrap: wrap;
-    }
-
-    .preview {
-        display: none;
-    }
-
-    .preview.zoomed {
-        position: fixed;
-        inset: 0;
-        z-index: 10;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-        background: rgb(22 24 29 / 70%);
-    }
-
-    .preview.zoomed .card-image {
-        width: min(100%, 420px);
     }
 
     .rows .cost {

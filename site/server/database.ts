@@ -41,7 +41,7 @@ export type Tables = {
     decks: {
         // the names in the sections that are in the deck
         card_names: GeneratedAlways<string[]>;
-        colors: GeneratedAlways<Color[] | null>;
+        colors: GeneratedAlways<Color[]>;
         commanders: GeneratedAlways<string[]>;
         content: JSONColumnType<DeckContent>;
         created_at: Generated<Date>;
@@ -250,6 +250,30 @@ const migrations = {
             await sql`
                 alter table reviews drop column skipped_at
             `.execute(database);
+        },
+    },
+    // the pictures come from other printings than the ones in the last file
+    '0005-read-cards-again': {
+        up: async (database: Kysely<unknown>) => {
+            await sql`
+                delete from settings where key = 'catalog_refreshed_at'
+            `.execute(database);
+        },
+    },
+    // a deck without any colors is colorless
+    '0006-colors-required': {
+        up: async (database: Kysely<unknown>) => {
+            await sql
+                .raw(
+                    `
+                    update decks set content = content || '{"colors": []}'
+                    where content -> 'colors' = 'null';
+                    update versions set content = content || '{"colors": []}'
+                    where content -> 'colors' = 'null';
+                    alter table decks alter column colors set not null;
+                `,
+                )
+                .execute(database);
         },
     },
 };

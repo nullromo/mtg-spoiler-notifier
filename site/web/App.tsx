@@ -39,7 +39,9 @@ const Menu = () => {
             <NavLink to='/spam'>
                 Spam <span>{counts.spam}</span>
             </NavLink>
-            <NavLink to='/decks'>Decks</NavLink>
+            <NavLink to='/decks'>
+                Decks <span>{counts.decks}</span>
+            </NavLink>
             <NavLink to='/cards'>Cards</NavLink>
             <NavLink className='nav-end' to='/account'>
                 Account
@@ -128,7 +130,9 @@ export const App = () => {
     return (
         <SessionContext value={state}>
             <Menu />
-            <Pages />
+            <div className='screen'>
+                <Pages />
+            </div>
         </SessionContext>
     );
 };

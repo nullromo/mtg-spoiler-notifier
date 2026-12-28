@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+    catalogIsStale,
     getCards,
     matchNames,
     readCatalog,
@@ -11,7 +12,9 @@ import {
     suggestNames,
     toRow,
 } from '../server/cards.ts';
-import { createDatabase, scryfallCard } from './support.ts';
+import { migrate } from '../server/database.ts';
+import type { Card } from '../shared/types.ts';
+import { createDatabase, scryfallCard, startSite } from './support.ts';
 
 const grid = (name: string) => {
     return { image_uris: { grid: `${name}.webp` }, name };
@@ -213,6 +216,18 @@ describe('finding cards', async () => {
         assert.deepEqual(await names(' '), []);
     });
 
+    test('anybody can look up one card by its name', async () => {
+        const site = await startSite();
+        await site.addCards('Fireball');
+        const find = async (query: string) => {
+            return site.visitor().send('GET', `/api/cards/named${query}`);
+        };
+        const found = await find('?name=fireball');
+        assert.equal((found.body as Card).name, 'Fireball');
+        assert.equal((await find('?name=fire')).status, 404);
+        assert.equal((await find('')).status, 404);
+    });
+
     test('looking for suggestions stops when it takes too long', async () => {
         const suggestions = await suggestNames(database, ['Pondr'], 0);
         assert.equal(suggestions.size, 0);
@@ -312,5 +327,22 @@ describe('the daily file', async () => {
         serve('2026-01-03T00:00:00Z');
         await assert.rejects(refreshCatalog(database, 1), /only 0 cards/);
         assert.deepEqual(await gone(), ['Renamed']);
+    });
+
+    test('it is read once a day, and again for other pictures', async () => {
+        const older = await createDatabase('0004-no-skipping');
+        const at = new Date('2026-01-01T00:00:00Z');
+        const later = (hours: number) => {
+            return new Date(at.getTime() + hours * 60 * 60 * 1000);
+        };
+        assert.equal(await catalogIsStale(older, at), true);
+        await older
+            .insertInto('settings')
+            .values({ key: 'catalog_refreshed_at', value: at.toISOString() })
+            .execute();
+        assert.equal(await catalogIsStale(older, later(23)), false);
+        assert.equal(await catalogIsStale(older, later(25)), true);
+        await migrate(older);
+        assert.equal(await catalogIsStale(older, later(1)), true);
     });
 });

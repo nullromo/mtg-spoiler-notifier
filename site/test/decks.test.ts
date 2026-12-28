@@ -15,6 +15,7 @@ import type {
     DeckSummary,
     ParsedDeck,
     Profile,
+    Session,
     VersionSummary,
 } from '../shared/types.ts';
 import { migrate } from '../server/database.ts';
@@ -42,7 +43,6 @@ describe('deck rules', () => {
         assert.equal(fits(['U', 'R'], ['U', 'G']), false);
         assert.equal(fits([], []), true);
         assert.equal(fits(['U'], []), false);
-        assert.equal(fits(['U'], null), true);
     });
 
     test('moving a card between sections is not a change to the deck', () => {
@@ -343,6 +343,14 @@ describe('decks', async () => {
         ]);
     });
 
+    test('a deck without any colors is colorless', async () => {
+        const { id } = await person.ok<{ id: string }>('POST', '/api/decks', {
+            candidates: [],
+            content: { ...content(), colors: null },
+        });
+        assert.deepEqual((await read(id)).content.colors, []);
+    });
+
     test('a profile lists the decks and hides the address', async () => {
         const profile = await site
             .visitor()
@@ -401,8 +409,15 @@ describe('decks', async () => {
     });
 
     test('a deleted deck is gone', async () => {
+        const count = async () => {
+            const session = await person.ok<Session>('GET', '/api/session');
+            return session.counts.decks;
+        };
+        const before = await count();
         const id = await create({ name: 'Doomed' }, ['Negate']);
+        assert.equal(await count(), before + 1);
         await person.ok('DELETE', `/api/decks/${id}`);
+        assert.equal(await count(), before);
         const answer = await person.send('GET', `/api/decks/${id}`);
         assert.equal(answer.status, 404);
         const decks = await person.ok<DeckSummary[]>('GET', '/api/decks');
@@ -414,10 +429,10 @@ describe('decks', async () => {
     });
 });
 
-describe('decks from before sections could be outside of the deck', async () => {
+describe('decks from before the first migrations', async () => {
     const database = await createDatabase('0001-initial');
 
-    test('all of their sections are in the deck', async () => {
+    test('all of their sections are in the deck, and all have colors', async () => {
         await sql`
             insert into users (email, username, password_hash, inbox_start)
             values ('ana@example.com', 'ana', '', now())
@@ -449,17 +464,19 @@ describe('decks from before sections could be outside of the deck', async () => 
         await migrate(database);
         const decks = await database
             .selectFrom('decks')
-            .select(['card_names', 'content', 'outside'])
+            .select(['card_names', 'colors', 'content', 'outside'])
             .orderBy('id', 'desc')
             .execute();
         assert.deepEqual(decks[0]?.card_names, ['Island']);
         assert.deepEqual(decks[0].outside, []);
+        assert.deepEqual(decks[0].colors, []);
         assert.deepEqual(decks[1]?.content.sections, []);
         const version = await database
             .selectFrom('versions')
             .select('content')
             .executeTakeFirstOrThrow();
-        [decks[0].content, version.content].forEach(({ sections }) => {
+        [decks[0].content, version.content].forEach(({ colors, sections }) => {
+            assert.deepEqual(colors, []);
             assert.deepEqual(sections, [
                 {
                     cards: [{ name: 'Island', quantity: 9 }],

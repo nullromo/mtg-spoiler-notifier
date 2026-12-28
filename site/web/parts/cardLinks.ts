@@ -1,5 +1,6 @@
 type Node = {
     children?: Node[];
+    data?: { hProperties: Record<string, string> };
     type: string;
     url?: string;
     value?: string;
@@ -21,6 +22,8 @@ const splitText = (text: string): Node[] => {
                 ? { type: 'text', value }
                 : {
                       children: [{ type: 'text', value }],
+                      // the picture that is shown beside the mouse
+                      data: { hProperties: { 'data-card': value.trim() } },
                       type: 'link',
                       url: cardURL(value),
                   };

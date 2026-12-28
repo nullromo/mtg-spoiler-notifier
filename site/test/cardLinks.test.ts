@@ -11,8 +11,9 @@ const render = (text: string) => {
     );
 };
 
+// the picture beside the mouse goes by the name in the attribute
 const link = (query: string, name: string) => {
-    return `<a href="https://scryfall.com/search?q=!%22${query}%22">${name}</a>`;
+    return `<a href="https://scryfall.com/search?q=!%22${query}%22" data-card="${name}">${name}</a>`;
 };
 
 describe('card links in primers', () => {

@@ -178,10 +178,17 @@ describe('editing a deck', () => {
         const draft = startDraft(deck);
         keepDraft('deck', draft);
         assert.deepEqual(findDraft('deck'), draft);
-        // a section that does not say which side it is on is in the deck
+        // a section that does not say which side it is on is in the deck, and a
+        // deck that does not say its colors is colorless
         stored.forEach((text, key) => {
-            stored.set(key, text.replaceAll('"inDeck":true,', ''));
+            stored.set(
+                key,
+                text
+                    .replaceAll('"inDeck":true,', '')
+                    .replace('"colors":[]', '"colors":null'),
+            );
         });
+        assert.match([...stored.values()].join(), /"colors":null/);
         assert.deepEqual(findDraft('deck'), draft);
         keepDraft('deck', null);
         assert.equal(findDraft('deck'), null);

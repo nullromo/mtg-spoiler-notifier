@@ -186,7 +186,7 @@ export const runImport = async (call: Call, options: Options) => {
             });
         };
         const content: DeckContent = {
-            colors: row?.colors ?? deck?.colors ?? null,
+            colors: row?.colors ?? deck?.colors ?? [],
             commander: match(deck?.commander ?? []),
             name,
             notes: '',

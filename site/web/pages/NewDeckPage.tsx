@@ -3,17 +3,18 @@ import { useNavigate } from 'react-router';
 import { withDefaultSections } from '../../shared/decks.ts';
 import type { Color, ParsedDeck, Unmatched } from '../../shared/types.ts';
 import { api } from '../api.ts';
-import { useAction, useTitle } from '../hooks.ts';
-import { IdentityPicker } from '../parts/colors.tsx';
+import { useAction, useSession, useTitle } from '../hooks.ts';
+import { ColorPicker } from '../parts/colors.tsx';
 import { ErrorText } from '../parts/feedback.tsx';
 import { Corrections, correctionFor } from '../parts/PasteNames.tsx';
 
 export const NewDeckPage = () => {
     useTitle('New deck');
     const navigate = useNavigate();
+    const session = useSession();
     const { busy, error, run } = useAction();
     const [name, setName] = useState('');
-    const [colors, setColors] = useState<Color[] | null>(null);
+    const [colors, setColors] = useState<Color[]>([]);
     const [text, setText] = useState('');
     const [unmatched, setUnmatched] = useState<Unmatched[]>([]);
     const [fixes, setFixes] = useState<Record<string, string>>({});
@@ -61,6 +62,7 @@ export const NewDeckPage = () => {
                 }),
             },
         });
+        await session.refresh();
         await navigate(`/decks/${id}`, { replace: true });
     };
 
@@ -88,7 +90,11 @@ export const NewDeckPage = () => {
                 </label>
                 <div className='field'>
                     <span>Color identity</span>
-                    <IdentityPicker colors={colors} onChange={setColors} />
+                    <ColorPicker
+                        colors={colors}
+                        label='Color identity'
+                        onChange={setColors}
+                    />
                 </div>
                 {unmatched.length === 0 ? (
                     <label className='field'>

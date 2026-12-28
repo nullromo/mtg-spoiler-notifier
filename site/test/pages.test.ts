@@ -9,9 +9,12 @@ import { createServer } from 'vite';
 import type { Session } from '../shared/types.ts';
 import type { SessionContext as Context } from '../web/hooks.ts';
 
-const SIGNED_OUT: Session = { counts: { inbox: 0, spam: 0 }, user: null };
+const SIGNED_OUT: Session = {
+    counts: { decks: 0, inbox: 0, spam: 0 },
+    user: null,
+};
 const SIGNED_IN: Session = {
-    counts: { inbox: 0, spam: 0 },
+    counts: { decks: 0, inbox: 0, spam: 0 },
     user: {
         email: 'ann@example.com',
         inboxStart: '2026-01-01T00:00:00.000Z',

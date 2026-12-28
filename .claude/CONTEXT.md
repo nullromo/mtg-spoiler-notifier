@@ -158,10 +158,9 @@ _Avoid_: General, leader
 
 **Color identity**:
 For a card, the colors Scryfall says it belongs to. For a deck, the colors its
-owner has registered, which may be none at all. A card fits a deck when the deck
-has every color of the card, and a deck with nothing registered fits every card.
-Colorless is a registered color identity, and it is not the same as having none
-registered.
+owner has picked. A card fits a deck when the deck has every color of the card.
+Having no colors is what colorless means, for cards and for decks, so colorless
+is not a color to pick.
 _Avoid_: Colors, color
 
 **Primer**:

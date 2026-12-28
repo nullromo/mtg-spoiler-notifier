@@ -239,14 +239,18 @@ export const findDraft = (deckID: string): Draft | null => {
             return null;
         }
         const draft = JSON.parse(text) as Draft;
-        // drafts stay in the browser for any length of time, so the sections
-        // of one can lack this
+        // drafts stay in the browser for any length of time, so one can lack
+        // the sides of its sections and its colors
         const sections = draft.content.sections.map(
             (section: Omit<Section, 'inDeck'> & Partial<Section>) => {
                 return { ...section, inDeck: section.inDeck ?? true };
             },
         );
-        return { ...draft, content: { ...draft.content, sections } };
+        const { colors } = draft.content as Partial<DeckContent>;
+        return {
+            ...draft,
+            content: { ...draft.content, colors: colors ?? [], sections },
+        };
     } catch {
         return null;
     }

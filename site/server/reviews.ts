@@ -63,14 +63,20 @@ export const listBox = async (
     });
 };
 
-export const countBoxes = async (database: Database, user: UserRow) => {
+// what the menu shows
+export const countAll = async (database: Database, user: UserRow) => {
     const row = await waiting(database, user)
         .select([
             sql<number>`count(*) filter (where ${inSpam})::int`.as('spam'),
             sql<number>`count(*) filter (where not ${inSpam})::int`.as('inbox'),
         ])
         .executeTakeFirstOrThrow();
-    return { inbox: row.inbox, spam: row.spam };
+    const { decks } = await database
+        .selectFrom('decks')
+        .select(sql<number>`count(*)::int`.as('decks'))
+        .where('user_id', '=', user.id)
+        .executeTakeFirstOrThrow();
+    return { decks, inbox: row.inbox, spam: row.spam };
 };
 
 // more than anybody files in one step, and few enough to store at once

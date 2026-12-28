@@ -1,22 +1,24 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import {
+    Link,
+    NavigationType,
+    useLocation,
+    useNavigationType,
+} from 'react-router';
 import type { DeckSummary } from '../../shared/types.ts';
 import { formatDate } from '../hooks.ts';
+import { scrollTo, scrolledTo } from '../scrolling.ts';
 import { imageURL } from './card.tsx';
-import { Identity } from './colors.tsx';
-
-const SORTS = {
-    candidates: (a: DeckSummary, b: DeckSummary) => {
-        return b.candidates.length - a.candidates.length;
-    },
-    name: (a: DeckSummary, b: DeckSummary) => {
-        return a.name.localeCompare(b.name);
-    },
-    saved: (a: DeckSummary, b: DeckSummary) => {
-        return a.savedAt.localeCompare(b.savedAt);
-    },
-};
+import { ColorPicker, Identity } from './colors.tsx';
+import type { DeckListView, Sort } from './deckListView.ts';
+import {
+    SORT_NAMES,
+    START,
+    findView,
+    keepView,
+    listDecks,
+} from './deckListView.ts';
 
 export const DeckList = ({
     action,
@@ -27,48 +29,69 @@ export const DeckList = ({
     decks: DeckSummary[];
     title: string;
 }) => {
-    const [query, setQuery] = useState('');
-    const [sort, setSort] = useState<keyof typeof SORTS>('candidates');
-    const wanted = query.trim().toLowerCase();
-    const listed = decks
-        .filter((deck) => {
-            return [
-                deck.name,
-                ...deck.cards,
-                ...deck.outside.flatMap((section) => {
-                    return section.cards;
-                }),
-                ...deck.candidates,
-            ].some((name) => {
-                return name.toLowerCase().includes(wanted);
-            });
-        })
-        .sort(SORTS[sort]);
+    const location = useLocation();
+    const { pathname } = location;
+    const wentBack =
+        useNavigationType() === NavigationType.Pop ||
+        (location.state as { back?: boolean } | null)?.back === true;
+    const [kept] = useState(() => {
+        const found = wentBack ? findView() : null;
+        return found?.path === pathname ? found : null;
+    });
+    const [view, setView] = useState<DeckListView>(kept ?? START);
+    useLayoutEffect(() => {
+        if (kept !== null) {
+            scrollTo(kept.top);
+        }
+    }, [kept]);
+    const keep = useCallback(() => {
+        keepView({ ...view, path: pathname, top: scrolledTo() });
+    }, [pathname, view]);
+    useEffect(keep, [keep]);
+    const change = (changed: Partial<DeckListView>) => {
+        setView({ ...view, ...changed });
+    };
+    const listed = listDecks(decks, view);
     return (
         <>
             <div className='bar'>
                 <h1>{title}</h1>
+                {action}
+            </div>
+            <div className='bar'>
                 <input
                     aria-label='Find a deck or a card'
                     onChange={(event) => {
-                        setQuery(event.target.value);
+                        change({ query: event.target.value });
                     }}
                     placeholder='Find a deck or a card'
                     type='search'
-                    value={query}
+                    value={view.query}
                 />
-                <select
-                    aria-label='Sort decks'
-                    onChange={(event) => {
-                        setSort(event.target.value as keyof typeof SORTS);
+                <ColorPicker
+                    colors={view.colors}
+                    label='Only decks with these colors'
+                    onChange={(colors) => {
+                        change({ colors });
                     }}
-                    value={sort}
-                >
-                    <option value='candidates'>Most candidates</option>
-                    <option value='saved'>Longest since an update</option>
-                    <option value='name'>Name</option>
-                </select>
-                {action}
+                />
+                <label className='sort'>
+                    <span>Sort by</span>
+                    <select
+                        onChange={(event) => {
+                            change({ sort: event.target.value as Sort });
+                        }}
+                        value={view.sort}
+                    >
+                        {SORT_NAMES.map(([sort, name]) => {
+                            return (
+                                <option key={sort} value={sort}>
+                                    {name}
+                                </option>
+                            );
+                        })}
+                    </select>
+                </label>
             </div>
             <ul className='deck-list'>
                 {listed.map((deck) => {
@@ -88,7 +111,7 @@ export const DeckList = ({
                                 )}
                             </span>
                             <span className='deck-name'>
-                                <Link to={`/decks/${deck.id}`}>
+                                <Link onClick={keep} to={`/decks/${deck.id}`}>
                                     {deck.name}
                                 </Link>
                                 <Identity colors={deck.colors} />

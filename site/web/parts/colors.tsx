@@ -1,4 +1,5 @@
 import type { Color } from '../../shared/types.ts';
+import { COLORS } from '../../shared/types.ts';
 
 const COLOR_NAMES: Record<string, string> = {
     B: 'black',
@@ -14,10 +15,8 @@ const Pip = ({ symbol }: { symbol: string }) => {
     return <span className={`pip pip-${known}`}>{symbol}</span>;
 };
 
-export const Identity = ({ colors }: { colors: Color[] | null }) => {
-    if (colors === null) {
-        return <span className='muted small'>No color identity</span>;
-    }
+// A deck or a card without any colors is colorless
+export const Identity = ({ colors }: { colors: Color[] }) => {
     const shown = colors.length === 0 ? ['C'] : colors;
     const words = shown.map((color) => {
         return COLOR_NAMES[color];
@@ -59,45 +58,37 @@ export const Cost = ({ cost }: { cost: string }) => {
     );
 };
 
-const CHOICES = ['W', 'U', 'B', 'R', 'G', 'C'];
-
-export const IdentityPicker = ({
+export const ColorPicker = ({
     colors,
+    label,
     onChange,
 }: {
-    colors: Color[] | null;
-    onChange: (colors: Color[] | null) => void;
+    colors: Color[];
+    label: string;
+    onChange: (colors: Color[]) => void;
 }) => {
     return (
-        <div aria-label='Color identity' className='pips' role='group'>
-            {CHOICES.map((choice) => {
-                const on =
-                    colors !== null &&
-                    (choice === 'C'
-                        ? colors.length === 0
-                        : colors.includes(choice as Color));
+        <div aria-label={label} className='pips' role='group' title={label}>
+            {COLORS.map((color) => {
+                const on = colors.includes(color);
                 return (
                     <button
-                        aria-label={COLOR_NAMES[choice]}
+                        aria-label={COLOR_NAMES[color]}
                         aria-pressed={on}
-                        className={`pip pip-${choice} pip-choice`}
-                        key={choice}
+                        className={`pip pip-${color} pip-choice`}
+                        key={color}
                         onClick={() => {
-                            if (choice === 'C') {
-                                onChange(on ? null : []);
-                                return;
-                            }
-                            const others = (colors ?? []).filter((color) => {
-                                return color !== choice;
-                            });
-                            const next = on
-                                ? others
-                                : [...others, choice as Color];
-                            onChange(next.length === 0 ? null : next);
+                            onChange(
+                                on
+                                    ? colors.filter((other) => {
+                                          return other !== color;
+                                      })
+                                    : [...colors, color],
+                            );
                         }}
                         type='button'
                     >
-                        {choice}
+                        {color}
                     </button>
                 );
             })}

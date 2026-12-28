@@ -9,7 +9,13 @@ import { parseDeckText } from '../shared/deckText.ts';
 import type { Session } from '../shared/types.ts';
 import type { UserRow } from './accounts.ts';
 import { Accounts, SESSION_MS } from './accounts.ts';
-import { matchNames, scryfallCardSchema, searchCards } from './cards.ts';
+import {
+    getCards,
+    matchNames,
+    resolveNames,
+    scryfallCardSchema,
+    searchCards,
+} from './cards.ts';
 import type { Config } from './config.ts';
 import type { Database } from './database.ts';
 import {
@@ -36,7 +42,7 @@ import {
 } from './http.ts';
 import type { SendMail } from './mail.ts';
 import {
-    countBoxes,
+    countAll,
     dismissCards,
     fileCards,
     fileFromInbox,
@@ -224,9 +230,9 @@ export const createApp = ({
     };
     const session = async (user: UserRow | null): Promise<Session> => {
         return user === null
-            ? { counts: { inbox: 0, spam: 0 }, user: null }
+            ? { counts: { decks: 0, inbox: 0, spam: 0 }, user: null }
             : {
-                  counts: await countBoxes(database, user),
+                  counts: await countAll(database, user),
                   user: {
                       email: user.email,
                       inboxStart: user.inbox_start.toISOString(),
@@ -420,6 +426,16 @@ export const createApp = ({
                 typeof q === 'string' ? q.slice(0, 200) : '',
             ),
         );
+    });
+    api.get('/cards/named', async (request, response) => {
+        const { name } = request.query;
+        const wanted = typeof name === 'string' ? name.slice(0, 300) : '';
+        const found = (await resolveNames(database, [wanted])).get(wanted);
+        const [card] = await getCards(database, found ? [found] : []);
+        if (card === undefined) {
+            throw new HTTPError(404, 'No card has that name.');
+        }
+        response.json(card);
     });
     api.post('/cards/match', async (request, response) => {
         await requireUser(request);

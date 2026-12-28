@@ -1,13 +1,10 @@
 import type { Color, DeckContent, DeckSummary, Section } from './types.ts';
 
-// a deck with no registered color identity fits every card
-export const fits = (cardColors: Color[], deckColors: Color[] | null) => {
-    return (
-        deckColors === null ||
-        cardColors.every((color) => {
-            return deckColors.includes(color);
-        })
-    );
+// a deck without any colors is colorless
+export const fits = (cardColors: Color[], deckColors: Color[]) => {
+    return cardColors.every((color) => {
+        return deckColors.includes(color);
+    });
 };
 
 // Every deck starts with a section on each side

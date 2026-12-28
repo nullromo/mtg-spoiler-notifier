@@ -40,7 +40,7 @@ export type Section = {
 export type DeckContent = {
     // null means that no color identity is registered, and an empty list means
     // that the deck is colorless
-    colors: Color[] | null;
+    colors: Color[];
     commander: DeckCard[];
     name: string;
     notes: string;
@@ -63,7 +63,7 @@ export type DeckSummary = {
     candidates: string[];
     // the commander and the sections that are in the deck
     cards: string[];
-    colors: Color[] | null;
+    colors: Color[];
     commander: string | null;
     commanderImage: string | null;
     filedAt: string | null;
@@ -81,7 +81,7 @@ export type VersionSummary = { number: number; savedAt: string; size: number };
 export type User = { email: string; inboxStart: string; username: string };
 
 export type Session = {
-    counts: Record<Box, number>;
+    counts: Record<Box | 'decks', number>;
     user: User | null;
 };
 

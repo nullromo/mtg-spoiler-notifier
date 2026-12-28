@@ -6,13 +6,16 @@ import { formatDeckText } from '../../shared/deckText.ts';
 import type { Card, Deck, DeckCard, DeckContent } from '../../shared/types.ts';
 import { APIError, api, messageOf } from '../api.ts';
 import type { Loaded } from '../hooks.ts';
-import { useLoad, useTitle } from '../hooks.ts';
+import { useLoad, useSession, useTitle } from '../hooks.ts';
 import { CardImage } from '../parts/card.tsx';
+import { CardPopup } from '../parts/CardPopup.tsx';
 import { CardSearch } from '../parts/CardSearch.tsx';
-import { Cost, Identity, IdentityPicker } from '../parts/colors.tsx';
+import { ColorPicker, Cost, Identity } from '../parts/colors.tsx';
+import { findView } from '../parts/deckListView.ts';
 import { ErrorText, Loading } from '../parts/feedback.tsx';
 import { PasteNames } from '../parts/PasteNames.tsx';
 import { Primer } from '../parts/Primer.tsx';
+import { scrollTo } from '../scrolling.ts';
 import type { Draft } from './draft.ts';
 import {
     CANDIDATES,
@@ -111,16 +114,45 @@ const plural = (count: number) => {
     return count === 1 ? '1 card' : `${count} cards`;
 };
 
+// The list of decks that somebody came from, or else the one the deck is in
+const listPath = (deck: Deck) => {
+    const profile = `/users/${deck.owner}`;
+    const kept = findView()?.path;
+    if (kept === profile) {
+        return profile;
+    }
+    return deck.mine ? '/decks' : profile;
+};
+
+// The picture of one card, as large as the window allows
+const Zoom = ({ card, onClose }: { card: Card; onClose: () => void }) => {
+    const dialog = useRef<HTMLDialogElement>(null);
+    useEffect(() => {
+        dialog.current?.showModal();
+    }, []);
+    return (
+        <dialog
+            aria-label={card.name}
+            className='zoom'
+            onClick={onClose}
+            onClose={onClose}
+            ref={dialog}
+        >
+            <CardImage card={card} size='display' />
+        </dialog>
+    );
+};
+
 const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     const deck = load.data;
     useTitle(deck.content.name);
     const navigate = useNavigate();
+    const session = useSession();
     const [draft, setDraft] = useState<Draft | null>(() => {
         return deck.mine ? findDraft(deck.id) : null;
     });
     const [view, setView] = useState<View>('list');
-    const [shown, setShown] = useState<string | null>(null);
-    const [zoomed, setZoomed] = useState(false);
+    const [zoomed, setZoomed] = useState<Card | null>(null);
     const [target, setTarget] = useState(CANDIDATES);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -142,13 +174,6 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     const groups = groupsToShow(content, candidates);
     const changes = deckChanges(deck.content, content);
     const size = plural(deckSize(content));
-    const placeholder =
-        content.commander[0]?.name ??
-        candidates[0] ??
-        content.sections.flatMap((section) => {
-            return section.cards;
-        })[0]?.name;
-    const preview = cards[shown ?? ''] ?? cards[placeholder ?? ''];
 
     const change = (fn: (draft: Draft) => Draft) => {
         setDraft((current) => {
@@ -232,6 +257,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         try {
             await api('DELETE', `/decks/${deck.id}`);
             keepDraft(deck.id, null);
+            await session.refresh();
             await navigate('/decks');
         } catch (caught) {
             setError(messageOf(caught));
@@ -453,11 +479,8 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
 
     const row = (group: Group, card: DeckCard) => {
         const details: Card | undefined = cards[card.name];
-        const show = () => {
-            setShown(card.name);
-        };
         return (
-            <li key={card.name} onMouseEnter={show} {...dragProps(group, card)}>
+            <li key={card.name} {...dragProps(group, card)}>
                 {editing ? (
                     quantityBox(group, card)
                 ) : (
@@ -467,11 +490,10 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 )}
                 <button
                     className='card-name'
+                    data-card={card.name}
                     onClick={() => {
-                        show();
-                        setZoomed(true);
+                        setZoomed(details ?? null);
                     }}
-                    onFocus={show}
                     type='button'
                 >
                     {nameOf(card)}
@@ -573,7 +595,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     };
     // an empty part matters only while there is something to put in it
     const visible = groups.filter((group) => {
-        return editing || group.cards.length > 0 || group.id === CANDIDATES;
+        return editing || group.cards.length > 0;
     });
     const outside = visible.filter((group) => {
         return !group.inDeck && !isFixed(group);
@@ -582,7 +604,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         <>
             {visible
                 .filter((group) => {
-                    return !outside.includes(group);
+                    return group.inDeck;
                 })
                 .map(groupSection)}
             {newSection(true)}
@@ -611,6 +633,13 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         <main className='page deck' inert={busy}>
             <div className='deck-head'>
                 <div className='deck-title'>
+                    <Link
+                        className='back'
+                        state={{ back: true }}
+                        to={listPath(deck)}
+                    >
+                        {'\u2190'} Decks
+                    </Link>
                     {editing ? (
                         <input
                             aria-label='Deck name'
@@ -625,8 +654,9 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                     )}
                     <div className='deck-facts muted'>
                         {editing ? (
-                            <IdentityPicker
+                            <ColorPicker
                                 colors={content.colors}
+                                label='Color identity'
                                 onChange={(colors) => {
                                     changeContent({ colors });
                                 }}
@@ -658,6 +688,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                                 key={option.id}
                                 onClick={() => {
                                     setView(option.id);
+                                    scrollTo(0);
                                 }}
                                 type='button'
                             >
@@ -749,7 +780,6 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                                 change((current) => {
                                     return addCards(current, target, [card]);
                                 });
-                                setShown(card.name);
                             }}
                         />
                         <select
@@ -790,7 +820,6 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
             ) : (
                 <div className='deck-body'>
                     <div className='groups'>
-                        {notes}
                         {groupSections}
                         {editing && (
                             <button
@@ -804,21 +833,24 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                             </button>
                         )}
                     </div>
-                    {view === 'list' && preview !== undefined && (
-                        <aside
-                            className={zoomed ? 'preview zoomed' : 'preview'}
-                            onClick={() => {
-                                setZoomed(false);
-                            }}
-                        >
-                            <CardImage
-                                card={preview}
-                                key={preview.name}
-                                size='display'
-                            />
-                        </aside>
-                    )}
+                    <div className='side'>
+                        {notes}
+                        {groups
+                            .filter((group) => {
+                                return group.id === CANDIDATES;
+                            })
+                            .map(groupSection)}
+                    </div>
                 </div>
+            )}
+            <CardPopup cards={cards} />
+            {zoomed !== null && (
+                <Zoom
+                    card={zoomed}
+                    onClose={() => {
+                        setZoomed(null);
+                    }}
+                />
             )}
         </main>
     );
