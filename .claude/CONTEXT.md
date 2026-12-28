@@ -118,6 +118,11 @@ Deciding what happens to one card in an inbox. A review ends with the card being
 filed or dismissed, and either one removes it from the inbox.
 _Avoid_: Triage, process, read
 
+**Skip**:
+To put off the review of a card. The card goes to the end of the inbox, after
+the cards that are not skipped, and stays there until it is filed or dismissed.
+_Avoid_: Snooze, archive, save
+
 **File**:
 To make a card a candidate in one or more decks during a review.
 _Avoid_: Assign, tag, add

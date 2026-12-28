@@ -457,7 +457,9 @@ nav .nav-end {
 }
 
 .review-actions button {
-    flex: 1;
+    flex: 1 1 auto;
+    padding: 0 8px;
+    white-space: nowrap;
 }
 
 .review-empty {
@@ -471,6 +473,51 @@ nav .nav-end {
 
 .review-empty h1 {
     font-size: 28px;
+}
+
+/* the list beside the inbox */
+
+.inbox {
+    display: flex;
+}
+
+.inbox-list {
+    flex: 0 0 300px;
+    height: calc(100dvh - 60px);
+    padding: 12px 0;
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+}
+
+.inbox-list h2 {
+    padding: 18px 16px 6px;
+    font-size: 16px;
+}
+
+.inbox-list h2 span {
+    margin-left: 6px;
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.inbox-list button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 16px;
+    text-align: left;
+}
+
+.inbox-list button:hover {
+    background: var(--empty);
+}
+
+.inbox-list button[aria-current='true'] {
+    background: var(--picked);
+    font-weight: 700;
 }
 
 /* spam */
@@ -1272,6 +1319,10 @@ nav .nav-end {
 
     .review {
         height: calc(100dvh - 56px);
+    }
+
+    .inbox-list {
+        display: none;
     }
 
     h1 {

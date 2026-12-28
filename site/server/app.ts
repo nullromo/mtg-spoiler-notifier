@@ -43,6 +43,7 @@ import {
     listBox,
     moveToInbox,
     receiveDelivery,
+    skipCard,
     undoReviews,
 } from './reviews.ts';
 
@@ -379,6 +380,12 @@ export const createApp = ({
         await moveToInbox(database, user, body.names);
         response.json(await session(user));
     });
+    api.post('/reviews/skip', async (request, response) => {
+        const user = await requireUser(request);
+        const body = readBody(z.object({ name: z.string().min(1) }), request);
+        await skipCard(database, user, body.name);
+        response.json(await session(user));
+    });
     api.post('/reviews/file', async (request, response) => {
         const user = await requireUser(request);
         const body = readBody(
@@ -400,7 +407,7 @@ export const createApp = ({
         const user = await requireUser(request);
         const body = readBody(
             z.object({
-                action: z.enum(['dismiss', 'file', 'move']),
+                action: z.enum(['dismiss', 'file', 'move', 'skip']),
                 deckIDs: anyDeckIDs,
                 names,
             }),

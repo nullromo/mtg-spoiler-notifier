@@ -53,13 +53,21 @@ export const listBox = async (
     const catalogAt = await catalogTime(database);
     const rows = await waiting(database, user)
         .selectAll('cards')
-        .select('arrivals.spam_reason')
+        .select(['arrivals.spam_reason', 'reviews.skipped_at'])
         .where(inSpam, '=', box === 'spam')
+        // a card that is skipped again goes behind the ones skipped before
+        .orderBy('reviews.skipped_at', (order) => {
+            return order.asc().nullsFirst();
+        })
         .orderBy('arrivals.arrived_at')
         .orderBy('cards.name')
         .execute();
     return rows.map((row) => {
-        return { ...toCard(row, catalogAt), spamReason: row.spam_reason };
+        return {
+            ...toCard(row, catalogAt),
+            skipped: row.skipped_at !== null,
+            spamReason: row.spam_reason,
+        };
     });
 };
 
@@ -186,6 +194,26 @@ export const dismissCards = async (
     });
 };
 
+// Moves a card to the end of the inbox. One that was reviewed on another device
+// stays reviewed
+export const skipCard = async (
+    database: Database,
+    user: UserRow,
+    name: string,
+) => {
+    await requireArrivals(database, [name]);
+    await database
+        .insertInto('reviews')
+        .values({ card_name: name, skipped_at: sql`now()`, user_id: user.id })
+        .onConflict((conflict) => {
+            return conflict
+                .columns(['user_id', 'card_name'])
+                .doUpdateSet({ skipped_at: sql`now()` })
+                .where('reviews.outcome', 'is', null);
+        })
+        .execute();
+};
+
 // A card that was dismissed on another device comes back, because it was just
 // asked for. One that was filed is already where it should be
 export const moveToInbox = async (
@@ -242,7 +270,7 @@ export const fileFromInbox = async (
 };
 
 export type Undo = {
-    action: 'dismiss' | 'file' | 'move';
+    action: 'dismiss' | 'file' | 'move' | 'skip';
     // the decks where the review created a candidate
     deckIDs: string[];
     names: string[];
@@ -285,10 +313,14 @@ export const undoReviews = async (
         };
         await transaction
             .updateTable('reviews')
-            .set({
-                moved: sql`moved and card_name <> all(${cardNames(moved)})`,
-                outcome: null,
-            })
+            .set(
+                action === 'skip'
+                    ? { skipped_at: null }
+                    : {
+                          moved: sql`moved and card_name <> all(${cardNames(moved)})`,
+                          outcome: null,
+                      },
+            )
             .where('user_id', '=', user.id)
             .where('card_name', '=', sql<string>`any(${cardNames(reviews)})`)
             .execute();
