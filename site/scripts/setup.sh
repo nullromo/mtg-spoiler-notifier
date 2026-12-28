@@ -205,6 +205,9 @@ ENV_FILE="$HOME/.spoiler-site-setup.env"
 TOTAL_STAGES=10
 REPO=nullromo/mtg-spoiler-notifier
 export GH_REPO="$REPO"
+# To move the site to another address, change this and go through the stages
+# again. Links to the old address only keep working if it redirects to this one
+SITE_HOST=spoilerpile.quoylesquorner.com
 
 # keep KEY COMMAND... saves what the command prints, unless an earlier run
 # already saved a value. A new database password would lock the site out of a
@@ -216,7 +219,7 @@ keep() {
   write_env "$key" "$value"
 }
 
-banner "Spoiler site setup"
+banner "Spoilerpile setup"
 
 # ── 1 ─────────────────────────────────────────────────────────────────────
 stage "The image"
@@ -231,36 +234,42 @@ fi
 # ── 2 ─────────────────────────────────────────────────────────────────────
 stage "Dokploy: the service"
 ask DOKPLOY_URL "Address of the Dokploy panel (https://...):"
-write_env DOKPLOY_URL "${DOKPLOY_URL%/}"
+# Only the scheme and the host, because an address copied from the browser ends
+# in the page that was open
+if [[ "$DOKPLOY_URL" =~ ^https?://[^/]+ ]]; then DOKPLOY_URL="${BASH_REMATCH[0]}"; fi
+write_env DOKPLOY_URL "$DOKPLOY_URL"
 open_url "$DOKPLOY_URL"
-step "Create a project for the site, or open the one it should be in."
-step "Create Service, then Compose. Name it 'Spoiler Site'."
-step "Choose the same server as the other services."
-step "Open it, and on the General tab choose GitHub as the provider:"
+if confirm "Does the site's Compose service exist in Dokploy already?"; then
+  step "Open it, and check that the General tab has these settings:"
+else
+  step "Create a project for the site, or open the one it should be in."
+  step "Create Service, then Compose. Name it 'Spoilerpile'."
+  step "Choose the same server as the other services."
+  step "Open it, and on the General tab choose GitHub as the provider:"
+fi
 note "    Repository     $REPO"
 note "    Branch         main"
 note "    Compose Path   ./docker-compose.site.yml"
 note "    Compose Type   Docker Compose"
 note "    Watch Paths    .ci-deploy/site"
 note "    Auto Deploy    on"
-step "Save. Do not deploy it yet."
+step "Save if anything changed. Do not deploy it yet."
 note "If the repository is not in the list, give Dokploy's GitHub app access to"
 note "it: github.com/settings/installations"
-pause "Press Enter when the service exists"
+pause "Press Enter when the settings are saved"
 
 # ── 3 ─────────────────────────────────────────────────────────────────────
 stage "The address of the site"
-say "A domain or a subdomain that you control, such as spoilers.example.com."
-ask SITE_HOST "Host, without https://"
-SITE_HOST="${SITE_HOST#*://}"
-write_env SITE_HOST "${SITE_HOST%%/*}"
-step "Where the domain is managed, add an A record for $SITE_HOST with the IP"
-step "address of the server that runs the containers."
-pause "Press Enter when the record is saved"
-until getent hosts "$SITE_HOST"; do
-  warn "$SITE_HOST does not resolve yet. New records can take a few minutes."
-  confirm "Check again?" || break
-done
+say "The site will be at https://$SITE_HOST"
+if ! getent hosts "$SITE_HOST"; then
+  step "Where the domain is managed, add an A record for $SITE_HOST with the IP"
+  step "address of the server that runs the containers."
+  pause "Press Enter when the record is saved"
+  until getent hosts "$SITE_HOST"; do
+    warn "$SITE_HOST does not resolve yet. New records can take a few minutes."
+    confirm "Check again?" || break
+  done
+fi
 pause
 
 # ── 4 ─────────────────────────────────────────────────────────────────────
@@ -274,7 +283,7 @@ step "Create the account, and turn on 2-Step Verification for it."
 ask MAIL_ADDRESS "Its address:"
 write_env MAIL_ADDRESS "$MAIL_ADDRESS"
 open_url "https://myaccount.google.com/apppasswords"
-step "Signed in to that account, create an app password called 'Spoiler site', and"
+step "Signed in to that account, create an app password called 'Spoilerpile', and"
 step "copy it."
 ask_secret MAIL_PASSWORD "Paste the app password:"
 write_env MAIL_PASSWORD "${MAIL_PASSWORD// /}"
@@ -286,7 +295,7 @@ keep DELIVERY_TOKEN openssl rand -hex 24
 settings="PUBLIC_URL=https://$SITE_HOST
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 DELIVERY_TOKEN=$DELIVERY_TOKEN
-MAIL_FROM=Spoiler Inbox <$MAIL_ADDRESS>
+MAIL_FROM=Spoilerpile <$MAIL_ADDRESS>
 SMTP_URL=smtps://${MAIL_ADDRESS/@/%40}:$MAIL_PASSWORD@smtp.gmail.com:465"
 step "Open the Environment tab of the service."
 if command -v clip.exe >/dev/null 2>&1 && printf '%s' "$settings" | clip.exe; then
