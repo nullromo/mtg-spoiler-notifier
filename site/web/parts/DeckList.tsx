@@ -126,17 +126,14 @@ export const DeckList = ({
                                     />
                                 )}
                             </span>
-                            <span className='deck-name'>
-                                <Link onClick={keep} to={`/decks/${deck.id}`}>
-                                    {deck.name}
-                                </Link>
-                                <span className='deck-line'>
-                                    <Identity colors={deck.colors} />
-                                    <span className='muted small'>
-                                        Updated {formatDate(deck.savedAt)}
-                                    </span>
-                                </span>
-                            </span>
+                            <Link
+                                className='deck-name'
+                                onClick={keep}
+                                to={`/decks/${deck.id}`}
+                            >
+                                {deck.name}
+                            </Link>
+                            <Identity colors={deck.colors} />
                             <span className='deck-count'>
                                 <span className={waiting > 0 ? 'waiting' : ''}>
                                     {waiting === 0
@@ -145,6 +142,9 @@ export const DeckList = ({
                                           ? '1 candidate'
                                           : `${waiting} candidates`}
                                 </span>
+                            </span>
+                            <span className='deck-date muted'>
+                                Updated {formatDate(deck.savedAt)}
                             </span>
                         </li>
                     );

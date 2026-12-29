@@ -27,7 +27,12 @@ const place = (popup: HTMLElement | null, mouse: { x: number; y: number }) => {
 };
 
 const nameUnder = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) {
+    if (
+        event.pointerType !== 'mouse' ||
+        !(event.target instanceof Element) ||
+        // a card that is being dragged is what the mouse is for
+        document.documentElement.matches('.dragging, .dropped')
+    ) {
         return null;
     }
     const over = event.target.closest('[data-card]');

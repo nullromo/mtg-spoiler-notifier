@@ -1,20 +1,35 @@
-import type { CSSProperties, DragEvent } from 'react';
+import type {
+    CSSProperties,
+    HTMLAttributes,
+    PointerEvent,
+    ReactNode,
+} from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { deckChanges, deckSize } from '../../shared/decks.ts';
 import { formatDeckText } from '../../shared/deckText.ts';
-import type { Card, Deck, DeckCard, DeckContent } from '../../shared/types.ts';
+import type {
+    Card,
+    Deck,
+    DeckCard,
+    DeckContent,
+    Section,
+} from '../../shared/types.ts';
 import { APIError, api, messageOf } from '../api.ts';
 import type { Loaded } from '../hooks.ts';
 import { useLoad, useSession, useTitle } from '../hooks.ts';
 import { CardImage } from '../parts/card.tsx';
+import type { Lifted } from '../parts/cardDrag.ts';
+import { spotOf, useCardDrag } from '../parts/cardDrag.ts';
 import { CardSearch } from '../parts/CardSearch.tsx';
 import { cardWidth, findCardSize, keepCardSize } from '../parts/cardSize.ts';
 import { ColorPicker, Cost, Identity } from '../parts/colors.tsx';
 import { findView } from '../parts/deckListView.ts';
 import { ErrorText, Loading } from '../parts/feedback.tsx';
+import { DownIcon, MoveIcon, PencilIcon } from '../parts/icons.tsx';
 import { know } from '../parts/knownCards.ts';
 import { PasteNames } from '../parts/PasteNames.tsx';
+import { Popover } from '../parts/Popover.tsx';
 import { Primer } from '../parts/Primer.tsx';
 import { scrollTo } from '../scrolling.ts';
 import type { Draft } from './draft.ts';
@@ -84,13 +99,29 @@ const countCards = (cards: DeckCard[]) => {
     }, 0);
 };
 
-const GroupOptions = ({ groups }: { groups: Group[] }) => {
-    const options = (listed: Group[]) => {
+// The sections to choose from, for putting a card in one of them
+const GroupChoices = ({
+    children,
+    groups,
+    onPick,
+}: {
+    children?: ReactNode;
+    groups: Group[];
+    onPick: (id: string) => void;
+}) => {
+    const choices = (listed: Group[]) => {
         return listed.map((group) => {
             return (
-                <option key={group.id} value={group.id}>
+                <button
+                    className='choice'
+                    key={group.id}
+                    onClick={() => {
+                        onPick(group.id);
+                    }}
+                    type='button'
+                >
                     {group.name}
-                </option>
+                </button>
             );
         });
     };
@@ -98,16 +129,39 @@ const GroupOptions = ({ groups }: { groups: Group[] }) => {
         return !group.inDeck && !isFixed(group);
     });
     return (
-        <>
-            {options(
+        <div
+            className='choices'
+            onKeyDown={(event) => {
+                const step =
+                    event.key === 'ArrowDown'
+                        ? 1
+                        : event.key === 'ArrowUp'
+                          ? -1
+                          : 0;
+                if (step === 0) {
+                    return;
+                }
+                event.preventDefault();
+                const all = [...event.currentTarget.querySelectorAll('button')];
+                const at = all.findIndex((choice) => {
+                    return choice === document.activeElement;
+                });
+                all.at((at + step) % all.length)?.focus();
+            }}
+        >
+            {choices(
                 groups.filter((group) => {
                     return !outside.includes(group);
                 }),
             )}
             {outside.length > 0 && (
-                <optgroup label='Not in the deck'>{options(outside)}</optgroup>
+                <>
+                    <p>Not in the deck</p>
+                    {choices(outside)}
+                </>
             )}
-        </>
+            {children}
+        </div>
     );
 };
 
@@ -155,13 +209,14 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     const [view, setView] = useState<View>('list');
     const [cardSize, setCardSize] = useState(findCardSize);
     const [zoomed, setZoomed] = useState<Card | null>(null);
-    const [target, setTarget] = useState(CANDIDATES);
+    const [chosenTarget, setTarget] = useState(CANDIDATES);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // the version on the server, when it is newer than the one being edited
     const [newer, setNewer] = useState<number | null>(null);
     const [copied, setCopied] = useState(false);
-    const dragged = useRef<{ card: DeckCard; from: string } | null>(null);
+    // which one of the small windows is open
+    const [popover, setPopover] = useState<string | null>(null);
 
     useEffect(() => {
         if (deck.mine) {
@@ -180,6 +235,10 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     const groups = groupsToShow(content, candidates);
     const changes = deckChanges(deck.content, content);
     const size = plural(deckSize(content));
+    // the section that new cards go to can be deleted in the meantime
+    const { id: target, name: targetName } = groups.find((group) => {
+        return group.id === chosenTarget;
+    }) ?? { id: CANDIDATES, name: 'Candidates' };
 
     const change = (fn: (draft: Draft) => Draft) => {
         setDraft((current) => {
@@ -204,8 +263,16 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
             };
         });
     };
+    const changeSection = (id: string, changed: Partial<Section>) => {
+        changeSections((sections) => {
+            return sections.map((section) => {
+                return section.id === id ? { ...section, ...changed } : section;
+            });
+        });
+    };
     const stopEditing = () => {
         setDraft(null);
+        setPopover(null);
         setError(null);
         setNewer(null);
     };
@@ -284,36 +351,35 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         }
     };
 
-    const dropProps = (group: Group) => {
-        return editing
-            ? {
-                  onDragOver: (event: DragEvent) => {
-                      event.preventDefault();
-                  },
-                  onDrop: (event: DragEvent) => {
-                      event.preventDefault();
-                      const moved = dragged.current;
-                      dragged.current = null;
-                      if (moved !== null) {
-                          change((current) => {
-                              return moveCard(
-                                  current,
-                                  moved.card,
-                                  moved.from,
-                                  group.id,
-                              );
-                          });
-                      }
-                  },
-              }
-            : {};
+    const popoverProps = (id: string) => {
+        return {
+            onToggle: (open: boolean) => {
+                setPopover(open ? id : null);
+            },
+            open: popover === id,
+        };
+    };
+
+    const move = (card: DeckCard, from: string, to: string) => {
+        change((current) => {
+            return moveCard(current, card, from, to);
+        });
+    };
+    const { lifted, moving, over, press } = useCardDrag(move);
+    // the empty place that belongs to the card being dragged
+    const isAway = (group: Group, card: DeckCard) => {
+        return (
+            lifted?.card.name === card.name &&
+            (lifted.landed ?? lifted.from) === group.id
+        );
     };
     const dragProps = (group: Group, card: DeckCard) => {
         return editing
             ? {
-                  draggable: true,
-                  onDragStart: () => {
-                      dragged.current = { card, from: group.id };
+                  className: isAway(group, card) ? 'movable away' : 'movable',
+                  'data-spot': spotOf(group.id, card),
+                  onPointerDown: (event: PointerEvent<HTMLElement>) => {
+                      press(event, card, group.id);
                   },
               }
             : {};
@@ -341,81 +407,89 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         const sameSide = content.sections.filter((section) => {
             return section.inDeck === group.inDeck;
         });
+        const step = (by: -1 | 1, name: string) => {
+            return (
+                <button
+                    className='outline'
+                    disabled={sameSide.at(by === 1 ? -1 : 0)?.id === group.id}
+                    onClick={() => {
+                        change((current) => {
+                            return moveSection(current, group.id, by);
+                        });
+                    }}
+                    type='button'
+                >
+                    {name}
+                </button>
+            );
+        };
         return (
             <header className='group-head'>
-                <input
-                    aria-label='Section name'
-                    maxLength={100}
-                    onChange={(event) => {
-                        changeSections((sections) => {
-                            return sections.map((section) => {
-                                return section.id === group.id
-                                    ? { ...section, name: event.target.value }
-                                    : section;
-                            });
-                        });
-                    }}
-                    value={group.name}
-                />
+                <h2>{group.name}</h2>
                 <span>{count}</span>
-                <button
-                    aria-label={`Move ${group.name} up`}
-                    disabled={sameSide[0]?.id === group.id}
-                    onClick={() => {
-                        change((current) => {
-                            return moveSection(current, group.id, -1);
-                        });
-                    }}
-                    type='button'
+                <Popover
+                    button={<PencilIcon />}
+                    className='icon-button'
+                    label={`Edit the section ${group.name}`}
+                    {...popoverProps(`section ${group.id}`)}
                 >
-                    {'\u2191'}
-                </button>
-                <button
-                    aria-label={`Move ${group.name} down`}
-                    disabled={sameSide.at(-1)?.id === group.id}
-                    onClick={() => {
-                        change((current) => {
-                            return moveSection(current, group.id, 1);
-                        });
-                    }}
-                    type='button'
-                >
-                    {'\u2193'}
-                </button>
-                <label className='in-deck'>
-                    <input
-                        checked={group.inDeck}
-                        onChange={(event) => {
-                            changeSections((sections) => {
-                                return sections.map((section) => {
-                                    return section.id === group.id
-                                        ? {
-                                              ...section,
-                                              inDeck: event.target.checked,
-                                          }
-                                        : section;
-                                });
-                            });
+                    <form
+                        className='settings'
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            setPopover(null);
                         }}
-                        type='checkbox'
-                    />
-                    In the deck
-                </label>
-                {count === 0 && (
-                    <button
-                        className='link'
-                        onClick={() => {
-                            changeSections((sections) => {
-                                return sections.filter((section) => {
-                                    return section.id !== group.id;
-                                });
-                            });
-                        }}
-                        type='button'
                     >
-                        Delete
-                    </button>
-                )}
+                        <label className='field'>
+                            <span>Section name</span>
+                            <input
+                                maxLength={100}
+                                onChange={(event) => {
+                                    changeSection(group.id, {
+                                        name: event.target.value,
+                                    });
+                                }}
+                                value={group.name}
+                            />
+                        </label>
+                        <label className='in-deck'>
+                            <input
+                                checked={group.inDeck}
+                                onChange={(event) => {
+                                    changeSection(group.id, {
+                                        inDeck: event.target.checked,
+                                    });
+                                }}
+                                type='checkbox'
+                            />
+                            In the deck
+                        </label>
+                        <div className='settings-row'>
+                            {step(-1, 'Move up')}
+                            {step(1, 'Move down')}
+                        </div>
+                        <button
+                            className='danger'
+                            disabled={count > 0}
+                            onClick={() => {
+                                setPopover(null);
+                                changeSections((sections) => {
+                                    return sections.filter((section) => {
+                                        return section.id !== group.id;
+                                    });
+                                });
+                            }}
+                            title={
+                                count > 0
+                                    ? 'Only empty sections can be deleted'
+                                    : undefined
+                            }
+                            type='button'
+                        >
+                            Delete section
+                        </button>
+                    </form>
+                </Popover>
             </header>
         );
     };
@@ -425,6 +499,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
             <input
                 aria-label={`Quantity of ${card.name}`}
                 className='quantity-box'
+                inputMode='numeric'
                 max={999}
                 min={1}
                 onChange={(event) => {
@@ -438,37 +513,45 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                         );
                     });
                 }}
+                onFocus={(event) => {
+                    event.target.select();
+                }}
                 type='number'
                 value={card.quantity}
             />
         );
     };
 
-    const moveBox = (group: Group, card: DeckCard) => {
+    const moveButton = (group: Group, card: DeckCard) => {
+        const moveTo = (to: string) => {
+            setPopover(null);
+            move(card, group.id, to);
+        };
         return (
-            <select
-                aria-label={`Move ${card.name}`}
-                className='move-box'
-                onChange={(event) => {
-                    change((current) => {
-                        return moveCard(
-                            current,
-                            card,
-                            group.id,
-                            event.target.value,
-                        );
-                    });
-                }}
-                value=''
+            <Popover
+                button={<MoveIcon />}
+                className='icon-button'
+                label={`Move ${card.name}`}
+                {...popoverProps(`move ${spotOf(group.id, card)}`)}
             >
-                <option value=''>Move to</option>
-                <GroupOptions
+                <GroupChoices
                     groups={groups.filter((other) => {
                         return other.id !== group.id;
                     })}
-                />
-                <option value={REMOVE}>Remove</option>
-            </select>
+                    onPick={moveTo}
+                >
+                    <hr />
+                    <button
+                        className='choice remove'
+                        onClick={() => {
+                            moveTo(REMOVE);
+                        }}
+                        type='button'
+                    >
+                        Remove
+                    </button>
+                </GroupChoices>
+            </Popover>
         );
     };
 
@@ -483,10 +566,14 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         );
     };
 
-    const row = (group: Group, card: DeckCard) => {
+    const row = (
+        group: Group,
+        card: DeckCard,
+        props: HTMLAttributes<HTMLLIElement> = {},
+    ) => {
         const details: Card | undefined = cards[card.name];
         return (
-            <li key={card.name} {...dragProps(group, card)}>
+            <li key={card.name} {...props}>
                 {editing ? (
                     quantityBox(group, card)
                 ) : (
@@ -505,15 +592,19 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                     {nameOf(card)}
                 </button>
                 <Cost cost={details?.cost ?? ''} />
-                {editing && moveBox(group, card)}
+                {editing && moveButton(group, card)}
             </li>
         );
     };
 
-    const picture = (group: Group, card: DeckCard) => {
+    const picture = (
+        group: Group,
+        card: DeckCard,
+        props: HTMLAttributes<HTMLLIElement> = {},
+    ) => {
         const details = cards[card.name];
         return (
-            <li key={card.name} {...dragProps(group, card)}>
+            <li key={card.name} {...props}>
                 {details === undefined ? (
                     <span>{card.name}</span>
                 ) : (
@@ -531,10 +622,24 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 {editing && (
                     <span className='picture-tools'>
                         {quantityBox(group, card)}
-                        {moveBox(group, card)}
+                        {moveButton(group, card)}
                     </span>
                 )}
             </li>
+        );
+    };
+
+    const cardInHand = ({ card, from }: Lifted) => {
+        const group = groups.find(({ id }) => {
+            return id === from;
+        });
+        if (group === undefined) {
+            return null;
+        }
+        return view === 'list' ? (
+            <ul className='rows'>{row(group, card)}</ul>
+        ) : (
+            <ul>{picture(group, card)}</ul>
         );
     };
 
@@ -564,11 +669,15 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         return (
             <section
                 aria-label={group.name}
-                className={
-                    group.id === CANDIDATES ? 'group candidates' : 'group'
-                }
+                className={[
+                    'group',
+                    group.id === CANDIDATES ? 'candidates' : '',
+                    over === group.id && lifted?.from !== group.id
+                        ? 'over'
+                        : '',
+                ].join(' ')}
+                data-group={group.id}
                 key={group.id}
-                {...dropProps(group)}
             >
                 {heading(group)}
                 {group.cards.length === 0 ? (
@@ -576,9 +685,10 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 ) : (
                     <ul className={view === 'list' ? 'rows' : 'pictures'}>
                         {group.cards.map((card) => {
+                            const props = dragProps(group, card);
                             return view === 'list'
-                                ? row(group, card)
-                                : picture(group, card);
+                                ? row(group, card, props)
+                                : picture(group, card, props);
                         })}
                     </ul>
                 )}
@@ -595,9 +705,11 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 }
                 className='outline new-section'
                 onClick={() => {
-                    change((current) => {
-                        return addSection(current, inDeck);
-                    });
+                    const next = addSection(draft, inDeck);
+                    setDraft(next);
+                    setPopover(
+                        `section ${next.content.sections.at(-1)?.id ?? ''}`,
+                    );
                 }}
                 type='button'
             >
@@ -614,13 +726,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     });
     const flow = (listed: Group[]) => {
         return (
-            <div
-                className={[
-                    'flow',
-                    view === 'list' ? 'flow-list' : '',
-                    editing ? 'flow-edit' : '',
-                ].join(' ')}
-            >
+            <div className={view === 'list' ? 'flow flow-list' : 'flow'}>
                 {listed.map(groupSection)}
             </div>
         );
@@ -665,30 +771,58 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                     >
                         {'\u2190'} Decks
                     </Link>
-                    {editing ? (
-                        <input
-                            aria-label='Deck name'
-                            maxLength={100}
-                            onChange={(event) => {
-                                changeContent({ name: event.target.value });
-                            }}
-                            value={content.name}
-                        />
-                    ) : (
-                        <h1>{content.name}</h1>
+                    <h1>{content.name}</h1>
+                    {editing && (
+                        <Popover
+                            button={<PencilIcon />}
+                            className='icon-button'
+                            label='Edit the name and colors'
+                            {...popoverProps('deck')}
+                        >
+                            <form
+                                className='settings'
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    setPopover(null);
+                                }}
+                            >
+                                <label className='field'>
+                                    <span>Deck name</span>
+                                    <input
+                                        maxLength={100}
+                                        onChange={(event) => {
+                                            changeContent({
+                                                name: event.target.value,
+                                            });
+                                        }}
+                                        value={content.name}
+                                    />
+                                </label>
+                                <div className='field'>
+                                    <span>Color identity</span>
+                                    <ColorPicker
+                                        colors={content.colors}
+                                        label='Color identity'
+                                        onChange={(colors) => {
+                                            changeContent({ colors });
+                                        }}
+                                    />
+                                </div>
+                                <hr />
+                                <button
+                                    className='danger'
+                                    onClick={() => {
+                                        void remove();
+                                    }}
+                                    type='button'
+                                >
+                                    Delete deck
+                                </button>
+                            </form>
+                        </Popover>
                     )}
                     <div className='deck-facts muted'>
-                        {editing ? (
-                            <ColorPicker
-                                colors={content.colors}
-                                label='Color identity'
-                                onChange={(colors) => {
-                                    changeContent({ colors });
-                                }}
-                            />
-                        ) : (
-                            <Identity colors={content.colors} />
-                        )}
+                        <Identity colors={content.colors} />
                         <span>
                             {size}
                             {changes.added + changes.cut > 0 &&
@@ -743,7 +877,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                     {editing ? (
                         <div className='deck-buttons'>
                             <button
-                                className='outline'
+                                className='cancel'
                                 disabled={busy}
                                 onClick={cancel}
                                 type='button'
@@ -826,15 +960,25 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                                 });
                             }}
                         />
-                        <select
-                            aria-label='Section for the new card'
-                            onChange={(event) => {
-                                setTarget(event.target.value);
-                            }}
-                            value={target}
+                        <Popover
+                            button={
+                                <>
+                                    <span>{targetName}</span>
+                                    <DownIcon />
+                                </>
+                            }
+                            className='outline'
+                            label={`Add cards to ${targetName}`}
+                            {...popoverProps('target')}
                         >
-                            <GroupOptions groups={groups} />
-                        </select>
+                            <GroupChoices
+                                groups={groups}
+                                onPick={(id) => {
+                                    setPopover(null);
+                                    setTarget(id);
+                                }}
+                            />
+                        </Popover>
                     </div>
                 )}
             </div>
@@ -872,20 +1016,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                         } as CSSProperties
                     }
                 >
-                    <div className='groups pane'>
-                        {groupSections}
-                        {editing && (
-                            <button
-                                className='danger'
-                                onClick={() => {
-                                    void remove();
-                                }}
-                                type='button'
-                            >
-                                Delete deck
-                            </button>
-                        )}
-                    </div>
+                    <div className='groups pane'>{groupSections}</div>
                     <div className='side pane'>
                         {notes}
                         {groups
@@ -894,6 +1025,22 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                             })
                             .map(groupSection)}
                     </div>
+                </div>
+            )}
+            {lifted !== null && (
+                <div
+                    aria-hidden
+                    className={
+                        lifted.landed === null ? 'lifted' : 'lifted landing'
+                    }
+                    inert
+                    ref={moving}
+                    style={{
+                        height: lifted.height,
+                        width: lifted.width,
+                    }}
+                >
+                    {cardInHand(lifted)}
                 </div>
             )}
             {zoomed !== null && (

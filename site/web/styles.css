@@ -131,7 +131,8 @@ input[type='checkbox'] {
 .primary,
 .outline,
 .dark,
-.danger {
+.danger,
+.cancel {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -165,6 +166,30 @@ input[type='checkbox'] {
     color: #b3261e;
 }
 
+.cancel {
+    border: 1px solid #e3aaa5;
+    background: #fbe3e1;
+    color: #8c1d18;
+}
+
+/* a picture that is a button */
+.icon-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    color: var(--muted);
+}
+
+.icon-button:hover,
+.icon-button[aria-expanded='true'] {
+    background: rgb(22 24 29 / 9%);
+    color: var(--ink);
+}
+
 .big {
     min-height: 56px;
     border-radius: 12px;
@@ -195,14 +220,34 @@ nav {
     position: sticky;
     top: 0;
     z-index: 4;
-    display: flex;
+    display: grid;
     flex: none;
+    grid-template-columns: minmax(auto, 1fr) auto minmax(auto, 1fr);
     align-items: stretch;
     height: var(--menu);
     padding: 0 32px;
     gap: 28px;
     border-bottom: 1px solid var(--line);
     background: #ffffff;
+    white-space: nowrap;
+}
+
+.nav-links {
+    display: flex;
+    gap: inherit;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.brand img {
+    width: 26px;
+    height: 26px;
 }
 
 /* A browser on a touch screen slides its address bar away when the whole page
@@ -246,7 +291,7 @@ nav a.active span {
 }
 
 nav .nav-end {
-    margin-left: auto;
+    justify-self: end;
 }
 
 /* pages */
@@ -342,6 +387,7 @@ nav .nav-end {
     justify-content: center;
     min-width: 19px;
     height: 19px;
+    border: 1px solid rgb(22 24 29 / 24%);
     border-radius: 10px;
     background: #dcdad7;
     color: var(--ink);
@@ -351,11 +397,36 @@ nav .nav-end {
 }
 
 .cost .pip {
+    padding: 0 2px;
+}
+
+/* a color for each way of paying */
+.cost .pip-split {
+    padding: 0;
+    overflow: hidden;
+}
+
+.pip-split > span {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
     padding: 0 3px;
 }
 
+.pip-split > :first-child {
+    padding-left: 5px;
+}
+
+.pip-split > :last-child {
+    padding-right: 5px;
+}
+
+.pip-C {
+    background: #dcdad7;
+}
+
 .pip-W {
-    background: #f6edc3;
+    background: #fffef6;
 }
 
 .pip-U {
@@ -377,10 +448,10 @@ nav .nav-end {
 .pip-choice {
     width: 34px;
     height: 34px;
-    border: 2px solid transparent;
+    border: 2px solid rgb(22 24 29 / 24%);
     border-radius: 50%;
     font-size: 15px;
-    opacity: 0.45;
+    opacity: 0.5;
 }
 
 .pip-choice[aria-pressed='true'] {
@@ -864,55 +935,43 @@ nav .nav-end {
     overflow-wrap: anywhere;
 }
 
-/* lists of decks: rows, side by side where there is room */
+/* lists of decks: one below the other, in columns that use the whole width */
 
 .deck-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(480px, 100%), 1fr));
-    column-gap: 40px;
     border-top: 2px solid var(--ink);
 }
 
 .deck-list li {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns:
+        46px minmax(180px, 2fr) minmax(110px, 1fr)
+        minmax(140px, 1fr) minmax(170px, 1fr);
     align-items: center;
-    gap: 8px 20px;
+    column-gap: 20px;
     min-height: 80px;
-    padding: 9px 8px;
+    padding: 7px 8px;
     border-bottom: 1px solid var(--line);
 }
 
-.deck-name {
-    display: flex;
-    flex: 1 1 200px;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    min-width: 0;
+.deck-list li:hover {
+    background: #f7f8fa;
 }
 
-.deck-name a {
+.deck-name {
+    justify-self: start;
     color: var(--ink);
     font-size: 19px;
     font-weight: 700;
     line-height: 1.25;
     text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
-.deck-name a:hover {
+.deck-name:hover {
     text-decoration: underline;
 }
 
-.deck-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-}
-
 .deck-count {
-    flex: none;
     color: var(--muted);
 }
 
@@ -923,6 +982,46 @@ nav .nav-end {
     background: #ffe9a3;
     color: var(--ink);
     font-weight: 600;
+}
+
+@media (max-width: 900px) {
+    .deck-list li {
+        grid-template-areas:
+            'thumb name name'
+            'thumb colors date'
+            'thumb count count';
+        grid-template-columns: 46px auto 1fr;
+        align-items: center;
+        gap: 4px 10px;
+        padding: 9px 8px;
+    }
+
+    .deck-list .thumb {
+        grid-area: thumb;
+        align-self: start;
+        margin-right: 10px;
+    }
+
+    .deck-name {
+        grid-area: name;
+    }
+
+    .deck-list .pips {
+        grid-area: colors;
+    }
+
+    .deck-date {
+        grid-area: date;
+        font-size: 14px;
+    }
+
+    .deck-count {
+        grid-area: count;
+    }
+
+    .deck-count:not(:has(.waiting)) {
+        display: none;
+    }
 }
 
 /* one deck */
@@ -957,6 +1056,10 @@ nav .nav-end {
     font-size: 24px;
 }
 
+.deck-title h1 + .icon-button {
+    margin-left: -10px;
+}
+
 .back {
     font-weight: 600;
     text-decoration: none;
@@ -964,16 +1067,6 @@ nav .nav-end {
 
 .back:hover {
     text-decoration: underline;
-}
-
-.deck-title input {
-    flex: 0 1 auto;
-    min-width: 200px;
-    height: 38px;
-    field-sizing: content;
-    padding: 0 10px;
-    font-size: 20px;
-    font-weight: 700;
 }
 
 .deck-facts {
@@ -1038,8 +1131,17 @@ nav .nav-end {
     gap: 8px;
 }
 
-.add-card select {
+.add-card > .outline {
+    gap: 6px;
     max-width: 200px;
+    padding: 0 10px 0 14px;
+    font-weight: 500;
+}
+
+.add-card > .outline span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .card-search {
@@ -1114,10 +1216,6 @@ nav .nav-end {
     column-gap: 32px;
 }
 
-.flow-list.flow-edit {
-    columns: 440px;
-}
-
 .flow-list .group + .group {
     margin-top: 24px;
 }
@@ -1166,10 +1264,6 @@ nav .nav-end {
     }
 }
 
-.groups > .danger {
-    align-self: flex-start;
-}
-
 .group.candidates {
     padding: 12px 16px 16px;
     border-radius: 12px;
@@ -1211,14 +1305,6 @@ nav .nav-end {
     align-self: flex-start;
 }
 
-.in-deck {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 36px;
-    white-space: nowrap;
-}
-
 .group-head,
 .notes h2,
 .rule {
@@ -1232,21 +1318,6 @@ nav .nav-end {
 
 .group-head > span {
     color: var(--muted);
-}
-
-.group-head input:not([type='checkbox']) {
-    flex: 0 1 260px;
-    height: 38px;
-    padding: 0 10px;
-    font-size: 18px;
-    font-weight: 700;
-}
-
-.group-head > button:not(.link) {
-    width: 36px;
-    height: 36px;
-    border: 1px solid #b6bbc7;
-    border-radius: 8px;
 }
 
 .group-head > .link {
@@ -1298,26 +1369,232 @@ nav .nav-end {
     white-space: nowrap;
 }
 
+/* looks like the plain number that it is when nobody is editing */
 .quantity-box:not([type='checkbox']) {
     flex: none;
-    width: 58px;
-    height: 32px;
-    padding: 0 2px 0 8px;
-    border-color: #b6bbc7;
-    border-radius: 7px;
+    width: 34px;
+    height: 24px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 6px;
+    background: #eef0f5;
+    appearance: textfield;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
 }
 
-.move-box {
-    flex: none;
-    width: 118px;
-    height: 32px;
-    padding: 0 6px;
-    border-color: #b6bbc7;
-    border-radius: 7px;
+.quantity-box::-webkit-inner-spin-button {
+    appearance: none;
 }
 
-[draggable='true'] {
+.outside .quantity-box {
+    background: #ffffff;
+}
+
+/* dragging cards */
+
+.movable {
     cursor: grab;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.movable .card-name,
+.movable .open {
+    cursor: inherit;
+}
+
+.dragging * {
+    cursor: grabbing !important;
+}
+
+.rows .movable:hover {
+    background: rgb(22 24 29 / 4%);
+}
+
+/* where the card came from, or where it is about to be */
+.away {
+    border-radius: 6px;
+    background: rgb(22 24 29 / 6%);
+    box-shadow: inset 0 0 0 1px rgb(22 24 29 / 14%);
+}
+
+.away > * {
+    visibility: hidden;
+}
+
+/* the section that the card is over */
+.group.over {
+    border-radius: 6px;
+    background: var(--picked);
+    box-shadow: 0 0 0 6px var(--picked);
+    box-decoration-break: clone;
+}
+
+.group.candidates.over {
+    border-radius: 12px;
+    box-shadow: 0 0 0 3px var(--accent);
+}
+
+.lifted {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 15;
+    pointer-events: none;
+}
+
+.lifted > ul {
+    height: 100%;
+    animation: lift 140ms ease-out both;
+}
+
+.lifted .rows {
+    margin: 0 -10px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow:
+        0 0 0 1px rgb(22 24 29 / 10%),
+        0 10px 26px rgb(22 24 29 / 28%);
+}
+
+.lifted .rows li {
+    height: 100%;
+    border: 0;
+}
+
+.lifted .card-image {
+    border-radius: 4.76% / 3.42%;
+    box-shadow: 0 14px 34px rgb(22 24 29 / 45%);
+}
+
+.lifted .picture-tools {
+    visibility: hidden;
+}
+
+.lifted > ul > li {
+    position: relative;
+}
+
+.lifted.landing > ul {
+    animation: land 180ms ease-out both;
+}
+
+@keyframes lift {
+    to {
+        transform: rotate(1deg) scale(1.03);
+    }
+}
+
+@keyframes land {
+    from {
+        transform: rotate(1deg) scale(1.03);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lifted > ul,
+    .lifted.landing > ul {
+        animation: none;
+    }
+}
+
+/* the small windows that buttons open */
+
+.popover {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 12;
+    min-width: 190px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100svh - 16px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 10px 32px rgb(22 24 29 / 24%);
+    overflow-y: auto;
+    animation: open 110ms ease-out;
+}
+
+@keyframes open {
+    from {
+        opacity: 0;
+        translate: 0 -5px;
+    }
+}
+
+.popover hr {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+}
+
+.settings {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 280px;
+    padding: 16px;
+}
+
+.settings-row {
+    display: flex;
+    gap: 8px;
+}
+
+.settings-row .outline {
+    flex: 1;
+    padding: 0 8px;
+}
+
+.settings .outline,
+.settings .danger {
+    min-height: 40px;
+}
+
+.in-deck {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 32px;
+}
+
+.choices {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+}
+
+.choices p {
+    padding: 8px 12px 2px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.choices hr {
+    margin: 6px 0;
+}
+
+.choice {
+    min-height: 40px;
+    padding: 4px 12px;
+    border-radius: 7px;
+    text-align: left;
+}
+
+.choice:hover,
+.choice:focus-visible {
+    background: var(--picked);
+    outline: none;
+}
+
+.choice.remove {
+    color: #b3261e;
+    font-weight: 600;
 }
 
 /* the card under the mouse */
@@ -1401,12 +1678,8 @@ nav .nav-end {
 
 .picture-tools {
     display: flex;
-    gap: 6px;
-}
-
-.picture-tools .move-box {
-    flex: 1;
-    width: 0;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .paste,
@@ -1540,6 +1813,7 @@ nav .nav-end {
 /* a mouse does not need buttons and rows as large as a finger does */
 @media not (pointer: coarse) {
     .deck-tools .outline,
+    .deck-tools .cancel,
     .deck-tools .primary {
         min-height: 36px;
         padding: 0 14px;
@@ -1551,12 +1825,23 @@ nav .nav-end {
     }
 
     .deck-head .add-card input,
-    .deck-head .add-card select {
+    .deck-head .add-card .outline {
         height: 38px;
+        min-height: 0;
+    }
+
+    .icon-button {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
     }
 
     .deck-head .card-search ul {
         top: 42px;
+    }
+
+    .choice {
+        min-height: 32px;
     }
 
     .rows li {
@@ -1585,11 +1870,18 @@ nav .nav-end {
         --menu: 56px;
     }
 
-    /* counts of any size have to fit beside each other */
+    /* counts of any size have to fit beside each other, which leaves no room for
+       the name of the site */
     nav {
+        display: flex;
+        justify-content: space-between;
         padding: 0 16px;
         gap: clamp(4px, (100vw - 318px) / 4, 18px);
         font-size: 15px;
+    }
+
+    .brand {
+        display: none;
     }
 
     nav a {
@@ -1631,15 +1923,6 @@ nav .nav-end {
 
     h1 {
         font-size: 28px;
-    }
-
-    /* below the name, and only when there is something to look at */
-    .deck-count {
-        margin-left: 66px;
-    }
-
-    .deck-count:not(:has(.waiting)) {
-        display: none;
     }
 
     .deck-head {

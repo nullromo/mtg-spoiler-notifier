@@ -2,6 +2,7 @@ import type { Color } from '../../shared/types.ts';
 import { COLORS } from '../../shared/types.ts';
 import type { ColorChoice } from './deckListView.ts';
 import { chooseColor } from './deckListView.ts';
+import { partsOf } from './symbols.ts';
 
 const COLOR_NAMES: Record<string, string> = {
     B: 'black',
@@ -13,8 +14,24 @@ const COLOR_NAMES: Record<string, string> = {
 };
 
 const Pip = ({ symbol }: { symbol: string }) => {
-    const known = symbol in COLOR_NAMES ? symbol : 'C';
-    return <span className={`pip pip-${known}`}>{symbol}</span>;
+    const parts = partsOf(symbol);
+    const [first] = parts;
+    if (parts.length === 1) {
+        return (
+            <span className={`pip pip-${first?.color ?? 'C'}`}>{symbol}</span>
+        );
+    }
+    return (
+        <span className='pip pip-split'>
+            {parts.map(({ color, text }, index) => {
+                return (
+                    <span className={`pip-${color}`} key={index}>
+                        {text}
+                    </span>
+                );
+            })}
+        </span>
+    );
 };
 
 // A deck or a card without any colors is colorless

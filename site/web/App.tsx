@@ -24,29 +24,38 @@ import { Loading } from './parts/feedback.tsx';
 
 const Menu = () => {
     const { counts, user } = useSession();
-    if (user === null) {
-        return (
-            <nav aria-label='Main'>
-                <NavLink to='/sign-in'>Sign in</NavLink>
-                <NavLink to='/sign-up'>Sign up</NavLink>
-            </nav>
-        );
-    }
     return (
         <nav aria-label='Main'>
-            <NavLink end to='/'>
-                Inbox <span>{counts.inbox}</span>
-            </NavLink>
-            <NavLink to='/spam'>
-                Spam <span>{counts.spam}</span>
-            </NavLink>
-            <NavLink to='/decks'>
-                Decks <span>{counts.decks}</span>
-            </NavLink>
-            <NavLink to='/cards'>Cards</NavLink>
-            <NavLink className='nav-end' to='/account'>
-                Account
-            </NavLink>
+            <div className='nav-links'>
+                {user === null ? (
+                    <>
+                        <NavLink to='/sign-in'>Sign in</NavLink>
+                        <NavLink to='/sign-up'>Sign up</NavLink>
+                    </>
+                ) : (
+                    <>
+                        <NavLink end to='/'>
+                            Inbox <span>{counts.inbox}</span>
+                        </NavLink>
+                        <NavLink to='/spam'>
+                            Spam <span>{counts.spam}</span>
+                        </NavLink>
+                        <NavLink to='/decks'>
+                            Decks <span>{counts.decks}</span>
+                        </NavLink>
+                        <NavLink to='/cards'>Cards</NavLink>
+                    </>
+                )}
+            </div>
+            <div className='brand'>
+                <img alt='' src='/icon.svg' />
+                Spoilerpile
+            </div>
+            {user !== null && (
+                <NavLink className='nav-end' to='/account'>
+                    Account
+                </NavLink>
+            )}
         </nav>
     );
 };
