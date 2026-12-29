@@ -5,6 +5,7 @@ import type {
     DeckContent,
     Section,
 } from '../../shared/types.ts';
+import { findFormat } from '../../shared/formats.ts';
 import { sorted } from '../parts/deckOrder.ts';
 
 // A deck that is being edited. It is also kept in the browser, so closing the
@@ -227,7 +228,7 @@ export const findDraft = (deckID: string, saved: DeckContent): Draft | null => {
         }
         const draft = JSON.parse(text) as Draft;
         // drafts stay in the browser for any length of time, so parts of one
-        // can be missing
+        // can be missing, and its format can be one that the site does not have
         const sections = draft.content.sections.map(
             (section: Omit<Section, 'inDeck'> & Partial<Section>) => {
                 return { ...section, inDeck: section.inDeck ?? true };
@@ -249,7 +250,7 @@ export const findDraft = (deckID: string, saved: DeckContent): Draft | null => {
             content: {
                 ...draft.content,
                 colors: colors ?? [],
-                format,
+                format: findFormat(format),
                 sections,
             },
         };

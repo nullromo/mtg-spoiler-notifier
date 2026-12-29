@@ -9,6 +9,7 @@ import {
     withDefaultSections,
 } from '../shared/decks.ts';
 import { parseDeckText } from '../shared/deckText.ts';
+import { FORMAT_IDS } from '../shared/formats.ts';
 import type {
     Deck,
     DeckContent,
@@ -371,7 +372,7 @@ describe('decks', async () => {
         const unknown = await person.send('PUT', `/api/decks/${id}`, {
             candidatesAdded: [],
             candidatesRemoved: [],
-            content: { ...older, format: 'constructor' },
+            content: { ...older, format: 'brawl' },
             startedFrom: 3,
             version: 3,
         });
@@ -577,6 +578,50 @@ describe('decks from before there were formats', async () => {
             }),
             ['commander', 'commander', null, null],
         );
+    });
+});
+
+describe('decks from when there were more formats', async () => {
+    const database = await createDatabase('0008-formats');
+
+    test('only the formats that the site has are kept', async () => {
+        await sql`
+            insert into users (email, username, password_hash, inbox_start)
+            values ('ana@example.com', 'ana', '', now())
+        `.execute(database);
+        const formats = [...FORMAT_IDS, null, 'brawl', 'paupercommander'];
+        for (const [index, format] of formats.entries()) {
+            const stored = JSON.stringify({ ...content(), format });
+            await sql`
+                insert into decks (id, user_id, content)
+                values (${`deck ${index}`}, 1, ${stored})
+            `.execute(database);
+            await sql`
+                insert into versions (deck_id, number, content, size)
+                values (${`deck ${index}`}, 1, ${stored}, 0)
+            `.execute(database);
+        }
+        await migrate(database);
+        const decks = await database
+            .selectFrom('decks')
+            .select('content')
+            .orderBy('id')
+            .execute();
+        const versions = await database
+            .selectFrom('versions')
+            .select('content')
+            .orderBy('deck_id')
+            .execute();
+        [decks, versions].forEach((rows) => {
+            assert.deepEqual(
+                rows.map((row) => {
+                    return row.content;
+                }),
+                [...FORMAT_IDS, null, null, null].map((format) => {
+                    return content({ format });
+                }),
+            );
+        });
     });
 });
 

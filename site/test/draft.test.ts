@@ -208,6 +208,15 @@ describe('editing a deck', () => {
         const found = findDraft('deck', { ...deck.content, format: 'modern' });
         assert.equal(found?.content.format, 'modern');
         assert.deepEqual(found.cards, older.cards);
+        stored.forEach((text, key) => {
+            stored.set(key, text.replace('"content":{', '$&"format":"brawl",'));
+        });
+        assert.match([...stored.values()].join(), /"format":"brawl"/);
+        assert.equal(
+            findDraft('deck', { ...deck.content, format: 'modern' })?.content
+                .format,
+            null,
+        );
         keepDraft('deck', null);
         assert.equal(findDraft('deck', deck.content), null);
         use(undefined);

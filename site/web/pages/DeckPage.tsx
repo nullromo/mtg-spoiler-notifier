@@ -961,17 +961,6 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 )}
                 {editing && view !== 'primer' && (
                     <div className='add-card'>
-                        <CardSearch
-                            format={content.format}
-                            onPick={(card) => {
-                                change((current) => {
-                                    return addCards(current, target, [card]);
-                                });
-                            }}
-                            present={
-                                new Set([...deckNames(content), ...candidates])
-                            }
-                        />
                         <Popover
                             button={
                                 <>
@@ -991,6 +980,17 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                                 }}
                             />
                         </Popover>
+                        <CardSearch
+                            format={content.format}
+                            onPick={(card) => {
+                                change((current) => {
+                                    return addCards(current, target, [card]);
+                                });
+                            }}
+                            present={
+                                new Set([...deckNames(content), ...candidates])
+                            }
+                        />
                     </div>
                 )}
             </div>

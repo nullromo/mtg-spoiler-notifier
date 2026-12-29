@@ -1,5 +1,5 @@
 import type { Format } from '../../shared/formats.ts';
-import { FORMATS, FORMAT_IDS } from '../../shared/formats.ts';
+import { FORMATS, FORMAT_IDS, findFormat } from '../../shared/formats.ts';
 
 export const FormatPicker = ({
     format,
@@ -13,11 +13,7 @@ export const FormatPicker = ({
             <span>Format</span>
             <select
                 onChange={(event) => {
-                    onChange(
-                        FORMAT_IDS.find((id) => {
-                            return id === event.target.value;
-                        }) ?? null,
-                    );
+                    onChange(findFormat(event.target.value));
                 }}
                 value={format ?? ''}
             >

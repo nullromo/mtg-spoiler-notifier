@@ -1,4 +1,4 @@
-import { FORMATS, SINGLETON } from '../../shared/formats.ts';
+import { FORMATS } from '../../shared/formats.ts';
 import type { Format } from '../../shared/formats.ts';
 import type { Card, DeckCard, DeckContent } from '../../shared/types.ts';
 
@@ -91,8 +91,8 @@ export const findWarnings = (
         if (others.length === found.length || canRepeat(cards[name])) {
             return warnings;
         }
-        const tooMany =
-            quantity > 1 && format !== null && SINGLETON.has(format);
+        // where a deck has one of each card
+        const tooMany = quantity > 1 && format === 'commander';
         if (others.length > 0 || tooMany) {
             warnings.push({
                 detail:

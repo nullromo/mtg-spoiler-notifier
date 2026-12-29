@@ -8,33 +8,16 @@ export const FORMATS = {
     legacy: 'Legacy',
     vintage: 'Vintage',
     pauper: 'Pauper',
-    brawl: 'Brawl',
-    standardbrawl: 'Standard Brawl',
-    paupercommander: 'Pauper Commander',
-    duel: 'Duel Commander',
-    predh: 'PreDH',
-    oathbreaker: 'Oathbreaker',
-    alchemy: 'Alchemy',
-    historic: 'Historic',
-    timeless: 'Timeless',
-    gladiator: 'Gladiator',
-    premodern: 'Premodern',
-    oldschool: 'Old School',
-    penny: 'Penny Dreadful',
 };
 
 export type Format = keyof typeof FORMATS;
 
 export const FORMAT_IDS = Object.keys(FORMATS) as Format[];
 
-// where a deck normally has one of each card
-export const SINGLETON = new Set<Format>([
-    'brawl',
-    'commander',
-    'duel',
-    'gladiator',
-    'oathbreaker',
-    'paupercommander',
-    'predh',
-    'standardbrawl',
-]);
+export const findFormat = (id: string | null): Format | null => {
+    return (
+        FORMAT_IDS.find((format) => {
+            return format === id;
+        }) ?? null
+    );
+};

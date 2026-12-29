@@ -318,6 +318,23 @@ const migrations = {
                 .execute(database);
         },
     },
+    // a deck for any other format has none
+    '0009-fewer-formats': {
+        up: async (database: Kysely<unknown>) => {
+            const clear = (table: 'decks' | 'versions') => {
+                return `
+                    update ${table} set content = content || '{"format": null}'
+                    where content ->> 'format' not in (
+                        'commander', 'legacy', 'modern', 'pauper', 'pioneer',
+                        'standard', 'vintage'
+                    );
+                `;
+            };
+            await sql
+                .raw(`${clear('decks')} ${clear('versions')}`)
+                .execute(database);
+        },
+    },
 };
 
 export const connect = (databaseURL: string): Database => {
