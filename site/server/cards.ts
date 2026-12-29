@@ -27,6 +27,7 @@ const faceSchema = z.object({
 export const scryfallCardSchema = z.object({
     border_color: z.string().optional(),
     card_faces: z.array(faceSchema).optional(),
+    cmc: z.number().optional(),
     collector_number: z.string().optional(),
     color_identity: z.array(z.enum(COLORS)),
     digital: z.boolean().optional(),
@@ -115,6 +116,7 @@ export const toRow = (
             return normalizeName(face.name);
         }),
         front: card.image_uris?.grid ?? faces[0]?.image_uris?.grid ?? null,
+        mana_value: card.cmc ?? 0,
         name: card.name,
         search_name: normalizeName(card.name),
         seen_at: seenAt,
@@ -167,6 +169,7 @@ export const toCard = (row: CardRow, catalogAt: Date | null): Card => {
         cost: row.cost,
         front: row.front,
         gone: catalogAt !== null && row.seen_at < catalogAt,
+        manaValue: row.mana_value,
         name: row.name,
         set: row.set_name,
         text: row.text,
@@ -211,6 +214,7 @@ export const saveCards = async (
                         cost: eb.ref('excluded.cost'),
                         face_names: eb.ref('excluded.face_names'),
                         front: eb.ref('excluded.front'),
+                        mana_value: eb.ref('excluded.mana_value'),
                         search_name: eb.ref('excluded.search_name'),
                         seen_at: sql<Date>`greatest(cards.seen_at, excluded.seen_at)`,
                         set_name: eb.ref('excluded.set_name'),

@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import type { Card } from '../../shared/types.ts';
 import { useLoad } from '../hooks.ts';
 import { Cost } from './colors.tsx';
+import { know } from './knownCards.ts';
 
 // A box that finds a card by part of its name
 export const CardSearch = ({ onPick }: { onPick: (card: Card) => void }) => {
@@ -20,6 +21,15 @@ export const CardSearch = ({ onPick }: { onPick: (card: Card) => void }) => {
     const { data, error } = useLoad<Card[]>(
         wanted === '' ? null : `/cards?q=${encodeURIComponent(wanted)}`,
     );
+    useEffect(() => {
+        know(
+            Object.fromEntries(
+                (data ?? []).map((card) => {
+                    return [card.name, card];
+                }),
+            ),
+        );
+    }, [data]);
     const current = query.trim() === wanted;
     const cards = query.trim() === '' ? [] : (data ?? []).slice(0, 10);
     const pick = (card: Card) => {
@@ -73,6 +83,7 @@ export const CardSearch = ({ onPick }: { onPick: (card: Card) => void }) => {
                         return (
                             <li
                                 aria-selected={index === active}
+                                data-card={card.name}
                                 id={`${listID}-${index}`}
                                 key={card.name}
                                 onMouseDown={(event) => {
@@ -82,7 +93,7 @@ export const CardSearch = ({ onPick }: { onPick: (card: Card) => void }) => {
                                 }}
                                 role='option'
                             >
-                                <span>{card.name}</span>
+                                <span className='found-name'>{card.name}</span>
                                 <Cost cost={card.cost} />
                             </li>
                         );

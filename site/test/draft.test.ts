@@ -24,6 +24,7 @@ const card = (name: string): Card => {
         cost: '',
         front: null,
         gone: false,
+        manaValue: 0,
         name,
         set: '',
         text: '',

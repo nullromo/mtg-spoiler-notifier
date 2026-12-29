@@ -78,6 +78,17 @@ describe('reading Scryfall cards', () => {
         assert.deepEqual([split.front, split.back], ['one.webp', null]);
     });
 
+    test('the mana value is the one that Scryfall gives', () => {
+        const value = (cmc?: number) => {
+            const cost = { mana_cost: '{1}{U}{U} // {1}{U}' };
+            return toRow(scryfallCard('A // B', { ...cost, cmc }), new Date())
+                .mana_value;
+        };
+        assert.equal(value(3), 3);
+        assert.equal(value(0.5), 0.5);
+        assert.equal(value(), 0);
+    });
+
     test('tokens are skipped, and the real card wins a shared name', async () => {
         const { cards, unreadable } = await readCatalog(
             lines(
@@ -329,8 +340,8 @@ describe('the daily file', async () => {
         assert.deepEqual(await gone(), ['Renamed']);
     });
 
-    test('it is read once a day, and again for other pictures', async () => {
-        const older = await createDatabase('0004-no-skipping');
+    test('it is read once a day, and again for what is new in it', async () => {
+        const older = await createDatabase('0006-colors-required');
         const at = new Date('2026-01-01T00:00:00Z');
         const later = (hours: number) => {
             return new Date(at.getTime() + hours * 60 * 60 * 1000);

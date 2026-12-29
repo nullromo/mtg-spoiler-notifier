@@ -30,6 +30,9 @@ export type Tables = {
         cost: string;
         face_names: string[];
         front: string | null;
+        // Scryfall's number. The cost alone does not tell, because only some
+        // cards with two costs add them up
+        mana_value: number;
         name: string;
         search_name: string;
         seen_at: Date;
@@ -274,6 +277,17 @@ const migrations = {
                 `,
                 )
                 .execute(database);
+        },
+    },
+    // the numbers are in the file that the cards came from
+    '0007-mana-values': {
+        up: async (database: Kysely<unknown>) => {
+            await sql`
+                alter table cards add column mana_value real not null default 0
+            `.execute(database);
+            await sql`
+                delete from settings where key = 'catalog_refreshed_at'
+            `.execute(database);
         },
     },
 };

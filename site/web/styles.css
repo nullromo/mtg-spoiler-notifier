@@ -1,11 +1,16 @@
+/* The page is slightly tinted and the menu a little more, so that the white
+   panels on it stand out as areas */
 :root {
     --accent: #1f4fd8;
+    --bar: #e4e9f3;
     --border: #868c9b;
     --empty: #eceef3;
     --ink: #16181d;
     --line: #dfe1e8;
     --menu: 48px;
     --muted: #5a6070;
+    --page: #f3f5fa;
+    --panel-line: #cfd5e2;
     --picked: #e9efff;
 }
 
@@ -15,7 +20,7 @@
 
 body {
     margin: 0;
-    background: #ffffff;
+    background: var(--page);
     color: var(--ink);
     font-family: 'Figtree Variable', system-ui, sans-serif;
     font-size: 16px;
@@ -227,8 +232,8 @@ nav {
     height: var(--menu);
     padding: 0 32px;
     gap: 28px;
-    border-bottom: 1px solid var(--line);
-    background: #ffffff;
+    border-bottom: 1px solid var(--panel-line);
+    background: var(--bar);
     white-space: nowrap;
 }
 
@@ -295,6 +300,17 @@ nav .nav-end {
 }
 
 /* pages */
+
+.deck-list,
+.groups,
+.notes,
+.page.deck > .pane,
+.version,
+.versions {
+    border: 1px solid var(--panel-line);
+    border-radius: 12px;
+    background: #ffffff;
+}
 
 .page {
     display: flex;
@@ -624,7 +640,8 @@ nav .nav-end {
     flex: 0 0 300px;
     height: calc(100svh - var(--menu));
     padding: 12px 0;
-    border-right: 1px solid var(--line);
+    border-right: 1px solid var(--panel-line);
+    background: #ffffff;
     overflow-y: auto;
 }
 
@@ -664,7 +681,7 @@ nav .nav-end {
     min-height: 48px;
     padding: 0 16px;
     border-bottom: 1px solid var(--line);
-    background: #f4f5f8;
+    background: #ffffff;
     font-weight: 600;
     cursor: pointer;
 }
@@ -930,15 +947,76 @@ nav .nav-end {
     text-align: right;
 }
 
-.notes-text {
+.primer-text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+.notes-text,
+.notes-box {
+    --gutter: calc(var(--digits) * 1ch + 12px);
+}
+
+.note-lines {
+    margin: 0;
+    padding: 0;
+    counter-reset: line;
+    list-style: none;
+}
+
+.note-lines li {
+    position: relative;
+    min-height: 1lh;
+    padding-left: var(--gutter);
+    counter-increment: line;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.note-lines li::before {
+    content: counter(line);
+    position: absolute;
+    left: 0;
+    width: calc(var(--digits) * 1ch);
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1lh;
+    text-align: right;
+    visibility: visible;
+}
+
+/* the text in the box and the lines behind it have to be in the same place */
+.notes-box {
+    position: relative;
+    min-height: calc(3lh + 22px);
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.notes-box .note-lines {
+    padding: 11px;
+}
+
+.notes-box li {
+    visibility: hidden;
+}
+
+.notes-box textarea {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    padding: 10px 10px 10px calc(10px + var(--gutter));
+    background: transparent;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    resize: none;
 }
 
 /* lists of decks: one below the other, in columns that use the whole width */
 
 .deck-list {
-    border-top: 2px solid var(--ink);
+    overflow: hidden;
 }
 
 .deck-list li {
@@ -949,8 +1027,12 @@ nav .nav-end {
     align-items: center;
     column-gap: 20px;
     min-height: 80px;
-    padding: 7px 8px;
+    padding: 7px 16px;
     border-bottom: 1px solid var(--line);
+}
+
+.deck-list li:last-child {
+    border-bottom: 0;
 }
 
 .deck-list li:hover {
@@ -993,7 +1075,7 @@ nav .nav-end {
         grid-template-columns: 46px auto 1fr;
         align-items: center;
         gap: 4px 10px;
-        padding: 9px 8px;
+        padding: 9px 12px;
     }
 
     .deck-list .thumb {
@@ -1040,7 +1122,7 @@ nav .nav-end {
     align-items: center;
     gap: 8px 20px;
     padding: 8px 0;
-    background: #ffffff;
+    background: var(--page);
 }
 
 .deck-title {
@@ -1101,6 +1183,7 @@ nav .nav-end {
     display: flex;
     border: 1px solid var(--border);
     border-radius: 10px;
+    background: #ffffff;
     overflow: hidden;
 }
 
@@ -1184,7 +1267,7 @@ nav .nav-end {
 .deck-body {
     display: flex;
     align-items: flex-start;
-    gap: 32px;
+    gap: 16px;
 }
 
 .groups,
@@ -1197,8 +1280,14 @@ nav .nav-end {
     min-width: 0;
 }
 
+.groups,
+.page.deck > .pane {
+    padding: 14px 18px 18px;
+}
+
 .side {
     flex: 0 0 clamp(400px, 32%, 640px);
+    gap: 16px;
 }
 
 /* the sections of a deck. Names fill as many columns as there is room for, and
@@ -1212,7 +1301,7 @@ nav .nav-end {
 
 .flow-list {
     display: block;
-    columns: 330px;
+    columns: 310px;
     column-gap: 32px;
 }
 
@@ -1241,7 +1330,7 @@ nav .nav-end {
 @media (min-width: 961px) {
     .page.deck {
         height: calc(100svh - var(--menu));
-        padding-bottom: 0;
+        padding-bottom: 16px;
     }
 
     .deck-body,
@@ -1251,16 +1340,17 @@ nav .nav-end {
         min-height: 0;
     }
 
-    /* the extra space on the left is for the outline of what has the focus */
     .pane {
-        margin-left: -6px;
-        padding: 6px 10px 32px 6px;
         overflow-y: auto;
+        scrollbar-color: #9aa1b2 transparent;
         scrollbar-width: thin;
     }
 
+    /* its scroll bar is in the margin of the page, beside the panels */
     .side.pane {
-        margin-right: -22px;
+        margin-right: -16px;
+        padding-right: 5px;
+        scrollbar-gutter: stable;
     }
 }
 
@@ -1333,6 +1423,9 @@ nav .nav-end {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    padding: 12px 16px 16px;
+    border-color: #cbd8f0;
+    background: #eaf0fc;
 }
 
 .rows li {
@@ -1433,7 +1526,8 @@ nav .nav-end {
 
 .group.candidates.over {
     border-radius: 12px;
-    box-shadow: 0 0 0 3px var(--accent);
+    background: #ffe9a3;
+    box-shadow: inset 0 0 0 3px var(--accent);
 }
 
 .lifted {
@@ -1765,7 +1859,7 @@ nav .nav-end {
 .versions {
     flex: 1 1 240px;
     max-width: 320px;
-    border-top: 2px solid var(--ink);
+    overflow: hidden;
 }
 
 .versions button {
@@ -1795,7 +1889,8 @@ nav .nav-end {
     break-after: avoid;
 }
 
-.version .notes-text {
+.version .notes-text,
+.version .primer-text {
     max-width: 760px;
 }
 
@@ -1935,9 +2030,16 @@ nav .nav-end {
         margin-left: 0;
     }
 
+    .group.candidates,
+    .groups,
+    .notes {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
     /* two pictures fit beside each other on any phone at the starting size */
     .pictures {
-        --card: calc(var(--card-size) * 0.8);
+        --card: calc(var(--card-size) * 0.74);
     }
 
     .rows .cost {

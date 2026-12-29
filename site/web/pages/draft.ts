@@ -5,6 +5,7 @@ import type {
     DeckContent,
     Section,
 } from '../../shared/types.ts';
+import { sorted } from '../parts/deckOrder.ts';
 
 // A deck that is being edited. It is also kept in the browser, so closing the
 // page or losing the connection does not lose the changes
@@ -21,25 +22,11 @@ export const CANDIDATES = 'candidates';
 export const COMMANDER = 'commander';
 export const REMOVE = 'remove';
 
-const byName = (a: DeckCard, b: DeckCard) => {
-    return a.name.localeCompare(b.name);
-};
-
-export const sorted = (content: DeckContent): DeckContent => {
-    return {
-        ...content,
-        commander: [...content.commander].sort(byName),
-        sections: content.sections.map((section) => {
-            return { ...section, cards: [...section.cards].sort(byName) };
-        }),
-    };
-};
-
 export const startDraft = (deck: Deck): Draft => {
     return {
         candidates: deck.candidates,
         cards: {},
-        content: sorted(deck.content),
+        content: sorted(deck.content, deck.cards),
         startingCandidates: deck.candidates,
         version: deck.version,
     };

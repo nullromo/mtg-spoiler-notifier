@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { DeckContent, VersionSummary } from '../../shared/types.ts';
+import type { Card, DeckContent, VersionSummary } from '../../shared/types.ts';
 import { api } from '../api.ts';
 import { formatTime, useAction, useLoad, useTitle } from '../hooks.ts';
 import { DeckOutline } from '../parts/DeckOutline.tsx';
@@ -16,9 +16,10 @@ export const HistoryPage = () => {
     const [chosen, setChosen] = useState<number | null>(null);
     const newest = versions.data?.[0]?.number ?? null;
     const number = chosen ?? newest;
-    const version = useLoad<{ content: DeckContent }>(
-        number === null ? null : `/decks/${id}/versions/${number}`,
-    );
+    const version = useLoad<{
+        cards: Record<string, Card>;
+        content: DeckContent;
+    }>(number === null ? null : `/decks/${id}/versions/${number}`);
     if (versions.data === null) {
         return <Loading error={versions.error} />;
     }
@@ -85,13 +86,14 @@ export const HistoryPage = () => {
                             <div className='version-cards'>
                                 <DeckOutline
                                     candidates={[]}
+                                    cards={version.data.cards}
                                     content={version.data.content}
                                 />
                             </div>
                             {version.data.content.primer.trim() !== '' && (
                                 <section className='outline-part'>
                                     <h2>Primer</h2>
-                                    <p className='notes-text'>
+                                    <p className='primer-text'>
                                         {version.data.content.primer}
                                     </p>
                                 </section>

@@ -26,6 +26,22 @@ const place = (popup: HTMLElement | null, mouse: { x: number; y: number }) => {
     popup.style.transform = `translate(${left}px, ${top}px)`;
 };
 
+// Where the popup starts. In a list of search results that is to the right of
+// every name, so that all of them can still be read
+const startOf = (event: PointerEvent) => {
+    const list =
+        event.target instanceof Element
+            ? event.target.closest('[role="listbox"]')
+            : null;
+    const names = [...(list?.querySelectorAll('.found-name') ?? [])];
+    return Math.max(
+        event.clientX,
+        ...names.map((name) => {
+            return name.getBoundingClientRect().right;
+        }),
+    );
+};
+
 const nameUnder = (event: PointerEvent) => {
     if (
         event.pointerType !== 'mouse' ||
@@ -59,7 +75,7 @@ export const CardPopup = () => {
 
     useEffect(() => {
         const follow = (event: PointerEvent) => {
-            mouse.current = { x: event.clientX, y: event.clientY };
+            mouse.current = { x: startOf(event), y: event.clientY };
             setName(nameUnder(event));
             place(popup.current, mouse.current);
         };

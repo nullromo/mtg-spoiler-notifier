@@ -10,6 +10,7 @@ const card = (name: string): InboxCard => {
         cost: '',
         front: null,
         gone: false,
+        manaValue: 0,
         name,
         set: '',
         spamReason: null,

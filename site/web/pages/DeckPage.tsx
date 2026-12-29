@@ -28,6 +28,8 @@ import { findView } from '../parts/deckListView.ts';
 import { ErrorText, Loading } from '../parts/feedback.tsx';
 import { DownIcon, MoveIcon, PencilIcon } from '../parts/icons.tsx';
 import { know } from '../parts/knownCards.ts';
+import { sorted } from '../parts/deckOrder.ts';
+import { NotesBox, NotesText } from '../parts/Notes.tsx';
 import { PasteNames } from '../parts/PasteNames.tsx';
 import { Popover } from '../parts/Popover.tsx';
 import { Primer } from '../parts/Primer.tsx';
@@ -45,7 +47,6 @@ import {
     moveCard,
     moveSection,
     setQuantity,
-    sorted,
     startDraft,
 } from './draft.ts';
 
@@ -229,9 +230,9 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     }, [deck.cards, draft?.cards]);
 
     const editing = draft !== null;
-    const content = draft?.content ?? sorted(deck.content);
-    const candidates = draft?.candidates ?? deck.candidates;
     const cards = { ...deck.cards, ...draft?.cards };
+    const content = draft?.content ?? sorted(deck.content, cards);
+    const candidates = draft?.candidates ?? deck.candidates;
     const groups = groupsToShow(content, candidates);
     const changes = deckChanges(deck.content, content);
     const size = plural(deckSize(content));
@@ -312,7 +313,8 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 : candidateChanges(draft);
         const changed =
             candidatesAdded.length + candidatesRemoved.length > 0 ||
-            JSON.stringify(content) !== JSON.stringify(sorted(deck.content));
+            JSON.stringify(sorted(content, cards)) !==
+                JSON.stringify(sorted(deck.content, cards));
         if (!changed || window.confirm('Discard your changes?')) {
             stopEditing();
             void load.reload();
@@ -644,24 +646,19 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     };
 
     const notes = editing ? (
-        <label className='notes'>
+        <section className='notes'>
             <h2>Notes</h2>
-            <textarea
-                onChange={(event) => {
-                    changeContent({ notes: event.target.value });
+            <NotesBox
+                onChange={(text) => {
+                    changeContent({ notes: text });
                 }}
-                placeholder='Notes'
-                rows={Math.min(
-                    Math.max(content.notes.split('\n').length + 1, 3),
-                    16,
-                )}
-                value={content.notes}
+                text={content.notes}
             />
-        </label>
+        </section>
     ) : content.notes.trim() === '' ? null : (
         <section className='notes'>
             <h2>Notes</h2>
-            <p className='notes-text'>{content.notes}</p>
+            <NotesText text={content.notes} />
         </section>
     );
 

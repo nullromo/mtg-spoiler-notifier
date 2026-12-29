@@ -47,6 +47,7 @@ const DeckGlance = ({
                 {data !== null && (
                     <DeckOutline
                         candidates={data.candidates}
+                        cards={data.cards}
                         content={data.content}
                     />
                 )}

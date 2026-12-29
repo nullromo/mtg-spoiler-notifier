@@ -13,6 +13,7 @@ export type Card = {
     front: string | null;
     // the name is no longer in Scryfall, so the card was renamed or removed
     gone: boolean;
+    manaValue: number;
     name: string;
     set: string;
     text: string;
