@@ -2084,6 +2084,11 @@ img.miniature {
         gap: 4px;
     }
 
+    /* the account page has this link too */
+    .nav-about:not(:last-child) {
+        display: none;
+    }
+
     nav a span {
         font-size: 13px;
     }

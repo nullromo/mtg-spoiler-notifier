@@ -3,6 +3,7 @@ import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import type { Session } from '../shared/types.ts';
 import { api, messageOf } from './api.ts';
 import { SessionContext, useReturn, useSession } from './hooks.ts';
+import { AboutPage } from './pages/AboutPage.tsx';
 import { AccountPage } from './pages/AccountPage.tsx';
 import {
     ConfirmPage,
@@ -51,11 +52,12 @@ const Menu = () => {
                 <img alt='' src='/icon.svg' />
                 Spoilerpile
             </div>
-            {user !== null && (
-                <NavLink className='nav-end' to='/account'>
-                    Account
+            <div className='nav-links nav-end'>
+                <NavLink className='nav-about' to='/about'>
+                    About
                 </NavLink>
-            )}
+                {user !== null && <NavLink to='/account'>Account</NavLink>}
+            </div>
         </nav>
     );
 };
@@ -65,6 +67,7 @@ export const Pages = () => {
     const { pathname } = useLocation();
     return (
         <Routes>
+            <Route element={<AboutPage />} path='/about' />
             <Route element={<ConfirmPage />} path='/confirm' />
             <Route element={<ForgotPage />} path='/forgot' />
             <Route element={<ResetPage />} path='/reset' />
