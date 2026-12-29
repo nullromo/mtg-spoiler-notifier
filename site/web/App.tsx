@@ -20,9 +20,11 @@ import { InboxPage } from './pages/InboxPage.tsx';
 import { NewDeckPage } from './pages/NewDeckPage.tsx';
 import { ProfilePage } from './pages/ProfilePage.tsx';
 import { SpamPage } from './pages/SpamPage.tsx';
+import { Badge } from './parts/Badge.tsx';
 import { CardPopup } from './parts/CardPopup.tsx';
 import { Loading } from './parts/feedback.tsx';
 import { MenuIcon } from './parts/icons.tsx';
+import { InboxTabs } from './parts/InboxTabs.tsx';
 import { Popover } from './parts/Popover.tsx';
 
 // The links that a narrow screen has no room for beside the others
@@ -67,6 +69,7 @@ const More = () => {
 
 const Menu = () => {
     const { counts, user } = useSession();
+    const { pathname } = useLocation();
     return (
         <nav aria-label='Main'>
             <div className='nav-links'>
@@ -77,14 +80,20 @@ const Menu = () => {
                     </>
                 ) : (
                     <>
-                        <NavLink end to='/'>
-                            Inbox <span>{counts.inbox}</span>
-                        </NavLink>
-                        <NavLink to='/spam'>
-                            Spam <span>{counts.spam}</span>
+                        <NavLink
+                            className={({ isActive }) => {
+                                return isActive || pathname === '/spam'
+                                    ? 'active'
+                                    : '';
+                            }}
+                            end
+                            to='/'
+                        >
+                            Inbox{' '}
+                            <Badge count={counts.inbox + counts.spam} waiting />
                         </NavLink>
                         <NavLink to='/decks'>
-                            Decks <span>{counts.decks}</span>
+                            Decks <Badge count={counts.decks} />
                         </NavLink>
                         <NavLink to='/cards'>Cards</NavLink>
                     </>
@@ -125,8 +134,10 @@ export const Pages = () => {
             />
             {user !== null && (
                 <>
-                    <Route element={<InboxPage />} path='/' />
-                    <Route element={<SpamPage />} path='/spam' />
+                    <Route element={<InboxTabs />}>
+                        <Route element={<InboxPage />} path='/' />
+                        <Route element={<SpamPage />} path='/spam' />
+                    </Route>
                     <Route element={<CardsPage />} path='/cards' />
                     <Route element={<DecksPage />} path='/decks' />
                     <Route element={<NewDeckPage />} path='/decks/new' />

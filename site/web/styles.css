@@ -12,6 +12,7 @@
     --page: #f3f5fa;
     --panel-line: #cfd5e2;
     --picked: #e9efff;
+    --tabs: 44px;
 }
 
 * {
@@ -307,8 +308,22 @@ nav a.active {
     font-weight: 700;
 }
 
-nav a.active span {
-    color: var(--accent);
+.badge {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: rgb(22 24 29 / 11%);
+    color: var(--ink);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+}
+
+.badge-waiting {
+    background: var(--accent);
+    color: #ffffff;
 }
 
 nav .nav-end {
@@ -317,6 +332,33 @@ nav .nav-end {
 
 .nav-more {
     display: none;
+}
+
+/* tabs, which are links or buttons */
+
+.tabs {
+    display: flex;
+    border-bottom: 1px solid var(--panel-line);
+    background: var(--page);
+}
+
+.tabs > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--tabs);
+    padding: 0 14px;
+    color: var(--muted);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.tabs > .active,
+.tabs > [aria-pressed='true'] {
+    box-shadow: inset 0 -3px 0 var(--accent);
+    color: var(--ink);
+    font-weight: 700;
 }
 
 /* pages */
@@ -582,6 +624,25 @@ nav .nav-end {
     font-weight: 600;
 }
 
+/* the inbox and the spam */
+
+.boxes {
+    --above: calc(var(--menu) + var(--tabs) + 1px);
+}
+
+.boxes > .tabs {
+    position: sticky;
+    top: var(--menu);
+    z-index: 1;
+    gap: 28px;
+    padding: 0 32px;
+}
+
+/* in line with the menu above them */
+.boxes > .tabs > * {
+    padding: 0;
+}
+
 /* the inbox: the card and both buttons fit on the screen without scrolling */
 
 .review {
@@ -590,9 +651,9 @@ nav .nav-end {
     gap: 12px;
     width: 100%;
     max-width: 480px;
-    height: calc(100svh - var(--menu));
+    height: calc(100svh - var(--above));
     margin: 0 auto;
-    padding: 16px 16px 24px;
+    padding: 12px 16px 16px;
 }
 
 .review-card {
@@ -603,9 +664,9 @@ nav .nav-end {
     min-height: 0;
 }
 
-/* everything else below the menu is 209px tall, with room for a message */
+/* everything else below the tabs is 197px tall, with room for a message */
 .review-card .card-image {
-    width: min(100%, calc((100svh - var(--menu) - 209px) * 672 / 936));
+    width: min(100%, calc((100svh - var(--above) - 197px) * 672 / 936));
     margin: auto;
 }
 
@@ -641,9 +702,11 @@ nav .nav-end {
     display: flex;
     flex: 1;
     flex-direction: column;
+    align-items: center;
     justify-content: center;
     gap: 8px;
     padding: 16px;
+    text-align: center;
 }
 
 .review-empty h1 {
@@ -658,7 +721,7 @@ nav .nav-end {
 
 .inbox-list {
     flex: 0 0 300px;
-    height: calc(100svh - var(--menu));
+    height: calc(100svh - var(--above));
     padding: 12px 0;
     border-right: 1px solid var(--panel-line);
     background: #ffffff;
@@ -690,7 +753,7 @@ nav .nav-end {
 .spam {
     display: flex;
     flex-direction: column;
-    min-height: calc(100svh - var(--menu));
+    min-height: calc(100svh - var(--above));
 }
 
 .spam-all,
@@ -755,6 +818,10 @@ nav .nav-end {
     padding: 12px 16px 24px;
     border-top: 1px solid var(--line);
     background: #ffffff;
+}
+
+.spam-foot:empty {
+    display: none;
 }
 
 .spam-foot > * {
@@ -2048,22 +2115,11 @@ a.choice.active {
     .sides {
         display: flex;
         margin-bottom: 12px;
-        border-bottom: 1px solid var(--panel-line);
-        background: var(--page);
     }
 
-    .sides button {
+    .sides > * {
         flex: 1 1 auto;
-        min-height: 44px;
         padding: 0 8px;
-        color: var(--muted);
-        font-weight: 500;
-    }
-
-    .sides button[aria-pressed='true'] {
-        box-shadow: inset 0 -3px 0 var(--accent);
-        color: var(--ink);
-        font-weight: 700;
     }
 
     .deck-body[data-side='deck'] > .side,
@@ -2073,6 +2129,13 @@ a.choice.active {
 
     .side {
         flex: 1;
+    }
+}
+
+/* a phone on its side */
+@media (max-height: 500px) {
+    :root {
+        --tabs: 34px;
     }
 }
 
@@ -2087,7 +2150,7 @@ a.choice.active {
         display: flex;
         justify-content: space-between;
         padding: 0 16px;
-        gap: clamp(4px, (100vw - 294px) / 4, 18px);
+        gap: 18px;
         font-size: 15px;
     }
 
@@ -2123,8 +2186,13 @@ a.choice.active {
         color: var(--ink);
     }
 
-    nav a span {
-        font-size: 13px;
+    .boxes > .tabs {
+        gap: 0;
+        padding: 0 16px;
+    }
+
+    .boxes > .tabs > * {
+        flex: 1;
     }
 
     .bar input {
@@ -2248,7 +2316,8 @@ a.choice.active {
 /* On touch screens, only the part below the menu scrolls */
 @media (pointer: coarse) {
     .deck-head,
-    .sides {
+    .sides,
+    .boxes > .tabs {
         top: 0;
     }
 

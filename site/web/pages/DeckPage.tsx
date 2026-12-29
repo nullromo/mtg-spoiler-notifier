@@ -19,6 +19,7 @@ import type {
 import { APIError, api, messageOf } from '../api.ts';
 import type { Loaded } from '../hooks.ts';
 import { useLoad, useSession, useTitle } from '../hooks.ts';
+import { Badge } from '../parts/Badge.tsx';
 import { CardImage, Miniature } from '../parts/card.tsx';
 import type { Lifted } from '../parts/cardDrag.ts';
 import { spotOf, useCardDrag } from '../parts/cardDrag.ts';
@@ -768,7 +769,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 }}
                 type='button'
             >
-                {name} <span>{count}</span>
+                {name} <Badge count={count} />
             </button>
         );
     };
@@ -1069,7 +1070,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 <>
                     <div
                         aria-label='Part of the deck to show'
-                        className='sides'
+                        className='sides tabs'
                         ref={sides}
                         role='group'
                     >
