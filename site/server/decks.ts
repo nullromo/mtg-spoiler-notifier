@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { Selectable } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { deckNames, deckSize, groupsOf } from '../shared/decks.ts';
+import { deckChanges, deckNames, deckSize, groupsOf } from '../shared/decks.ts';
 import { FORMAT_IDS } from '../shared/formats.ts';
 import type { DeckText } from '../shared/deckText.ts';
 import { MOST_COPIES, mergeCards } from '../shared/deckText.ts';
@@ -220,7 +220,6 @@ export const readDeck = async (
         id: row.id,
         mine: viewer?.id === row.user_id,
         owner: row.username,
-        savedAt: row.saved_at.toISOString(),
         version: row.version,
     };
 };
@@ -282,12 +281,13 @@ const storeVersion = async (
 ) => {
     const number = deck.version + 1;
     const now = new Date();
+    const { added, cut } = deckChanges(deck.content, content);
     await database
         .updateTable('decks')
         .set({
             content: JSON.stringify(content),
-            saved_at: now,
             version: number,
+            ...(added + cut > 0 && { updated_at: now }),
         })
         .where('id', '=', deck.id)
         .execute();
@@ -515,7 +515,7 @@ export const listDecks = async (
             'id',
             'name',
             'outside',
-            'saved_at',
+            'updated_at',
         ])
         .where('user_id', '=', userID)
         .execute();
@@ -563,7 +563,7 @@ export const listDecks = async (
                         name: section.name,
                     };
                 }),
-                savedAt: deck.saved_at.toISOString(),
+                updatedAt: deck.updated_at.toISOString(),
             };
         })
         .sort((a, b) => {

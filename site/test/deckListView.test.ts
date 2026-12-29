@@ -23,7 +23,7 @@ const deck = (name: string, overrides: Partial<DeckSummary>): DeckSummary => {
         id: name,
         name,
         outside: [],
-        savedAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
         ...overrides,
     };
 };
@@ -33,18 +33,18 @@ const decks = [
         cards: ['Island'],
         colors: ['U', 'G'],
         createdAt: '2018-01-01T00:00:00.000Z',
-        savedAt: '2026-01-03T00:00:00.000Z',
+        updatedAt: '2026-01-03T00:00:00.000Z',
     }),
     deck('Artifacts', {
         createdAt: '2021-01-01T00:00:00.000Z',
-        savedAt: '2026-01-02T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
     }),
     deck('Burn', { candidates: ['Shock', 'Shark'], colors: ['R'] }),
     deck('Birds', {
         colors: ['W', 'U'],
         createdAt: '2019-01-01T00:00:00.000Z',
         outside: [{ cards: ['Island'], name: 'Maybeboard' }],
-        savedAt: '2026-01-04T00:00:00.000Z',
+        updatedAt: '2026-01-04T00:00:00.000Z',
     }),
 ];
 

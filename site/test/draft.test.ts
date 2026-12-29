@@ -55,7 +55,6 @@ const deck: Deck = {
     id: 'deck',
     mine: true,
     owner: 'ana',
-    savedAt: '',
     version: 3,
 };
 

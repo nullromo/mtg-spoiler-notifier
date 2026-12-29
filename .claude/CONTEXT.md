@@ -188,3 +188,9 @@ _Avoid_: Comments, to-do list
 A deck as it was when its owner saved it. Every save makes one, and an earlier
 one can be viewed or restored.
 _Avoid_: Revision, snapshot, backup
+
+**Updated**:
+When the cards that are in a deck last changed. Saves that only change something
+else, such as the maybeboard, the notes, the name, or which section a card is in,
+are not updates.
+_Avoid_: Saved, edited, modified

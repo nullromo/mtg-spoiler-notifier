@@ -53,7 +53,9 @@ export type Tables = {
         name: GeneratedAlways<string>;
         // the sections that are not in the deck
         outside: GeneratedAlways<Section[]>;
-        saved_at: Generated<Date>;
+        // when the cards that are in the deck changed. Its versions have the
+        // times of all saves
+        updated_at: Generated<Date>;
         user_id: number;
         version: Generated<number>;
     };
@@ -332,6 +334,58 @@ const migrations = {
             };
             await sql
                 .raw(`${clear('decks')} ${clear('versions')}`)
+                .execute(database);
+        },
+    },
+    // Finds the last version of each deck with other cards than the version
+    // before it. As in deckChanges(), it does not matter which section of the
+    // deck a card is in
+    '0010-when-cards-changed': {
+        up: async (database: Kysely<unknown>) => {
+            await sql
+                .raw(
+                    `
+                    alter table decks rename column saved_at to updated_at;
+
+                    with lists as (
+                        select deck_id, number, saved_at, (
+                            select jsonb_object_agg(name, quantity)
+                            from (
+                                select
+                                    card ->> 'name' as name,
+                                    sum((card ->> 'quantity')::int) as quantity
+                                from (
+                                    select jsonb_array_elements(
+                                        content -> 'commander'
+                                    )
+                                    union all
+                                    select jsonb_array_elements(
+                                        section -> 'cards'
+                                    )
+                                    from jsonb_array_elements(
+                                        content -> 'sections'
+                                    ) as section
+                                    where (section ->> 'inDeck')::boolean
+                                ) as cards (card)
+                                group by 1
+                            ) as counts
+                        ) as list
+                        from versions
+                    ), compared as (
+                        select *, number = 1 or list is distinct from lag(list)
+                            over (partition by deck_id order by number)
+                            as changed
+                        from lists
+                    ), latest as (
+                        select distinct on (deck_id) deck_id, saved_at
+                        from compared
+                        where changed
+                        order by deck_id, number desc
+                    )
+                    update decks set updated_at = latest.saved_at
+                    from latest where latest.deck_id = decks.id;
+                `,
+                )
                 .execute(database);
         },
     },

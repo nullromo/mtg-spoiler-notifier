@@ -47,7 +47,7 @@ const SORTS = {
     },
     name: byName,
     updated: (a: DeckSummary, b: DeckSummary) => {
-        return a.savedAt.localeCompare(b.savedAt);
+        return a.updatedAt.localeCompare(b.updatedAt);
     },
 };
 

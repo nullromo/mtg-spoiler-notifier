@@ -397,9 +397,17 @@ describe('decks', async () => {
         assert.deepEqual(deck?.cards, ['Arixmethes', 'Island']);
     });
 
-    test('a list of decks says when each was created and last saved', async () => {
+    test('only the cards in a deck change when it was updated', async () => {
         const started = new Date().toISOString();
-        const id = await create();
+        const cards = {
+            commander: [{ name: 'Arixmethes', quantity: 1 }],
+            sections: [
+                section('Lands', [3, 'Island']),
+                section('Spells', [1, 'Ponder']),
+                outside('Maybeboard', [1, 'Shark']),
+            ],
+        };
+        const id = await create(cards, ['Negate']);
         const find = async () => {
             const decks = await person.ok<DeckSummary[]>('GET', '/api/decks');
             const deck = decks.find((candidate) => {
@@ -408,13 +416,63 @@ describe('decks', async () => {
             assert.ok(deck);
             return deck;
         };
+        const { createdAt, updatedAt } = await find();
+        assert.ok(createdAt >= started);
+        assert.equal(updatedAt, createdAt);
+
+        let version = 1;
+        const change = async (
+            overrides: Partial<DeckContent>,
+            candidates?: Parameters<typeof save>[3],
+        ) => {
+            const before = await find();
+            const answer = await save(
+                id,
+                version,
+                { ...cards, ...overrides },
+                candidates,
+            );
+            assert.equal(answer.status, 200);
+            version += 1;
+            const after = await find();
+            assert.equal(after.createdAt, createdAt);
+            return after.updatedAt > before.updatedAt;
+        };
+        assert.equal(await change({}), false);
+        assert.equal(
+            await change({
+                colors: ['U'],
+                format: 'commander',
+                name: 'Other',
+                notes: 'Other',
+                primer: 'Other',
+            }),
+            false,
+        );
+        assert.equal(
+            await change({}, { added: ['Shark'], removed: ['Negate'] }),
+            false,
+        );
+        // the maybeboard is empty now
+        assert.equal(
+            await change({ sections: cards.sections.slice(0, 2) }),
+            false,
+        );
+        // the same cards in one section
+        const together = [section('All', [1, 'Ponder'], [3, 'Island'])];
+        assert.equal(await change({ sections: together }), false);
+
+        const fewer = [section('All', [1, 'Ponder'], [2, 'Island'])];
+        assert.equal(await change({ sections: fewer }), true);
+        assert.equal(await change({ commander: [], sections: fewer }), true);
+        const moved = [
+            section('All', [2, 'Island']),
+            outside('Maybeboard', [1, 'Ponder']),
+        ];
+        assert.equal(await change({ commander: [], sections: moved }), true);
         const before = await find();
-        assert.ok(before.createdAt >= started);
-        assert.equal(before.savedAt, before.createdAt);
-        assert.equal((await save(id, 1, { name: 'Later' })).status, 200);
-        const after = await find();
-        assert.equal(after.createdAt, before.createdAt);
-        assert.ok(after.savedAt > before.savedAt);
+        await person.ok('POST', `/api/decks/${id}/versions/1/restore`);
+        assert.ok((await find()).updatedAt > before.updatedAt);
     });
 
     test('sections that are not in the deck are kept apart from it', async () => {
@@ -642,6 +700,88 @@ describe('decks from when there were more formats', async () => {
                 }),
             );
         });
+    });
+});
+
+describe('decks from when every save was an update', async () => {
+    const database = await createDatabase('0009-fewer-formats');
+
+    test('they were updated when their cards last changed', async () => {
+        await sql`
+            insert into users (email, username, password_hash, inbox_start)
+            values ('ana@example.com', 'ana', '', now())
+        `.execute(database);
+        const lands = section('Lands', [3, 'Island']);
+        const spells = section('Spells', [1, 'Ponder']);
+        const first = content({ sections: [lands, spells] });
+        // the versions of each deck, and which one changed its cards last
+        const decks: Array<[DeckContent[], number]> = [
+            [[first], 1],
+            [
+                [
+                    first,
+                    { ...first, name: 'Other', notes: 'Other' },
+                    { ...first, sections: [spells, lands] },
+                    {
+                        ...first,
+                        sections: [
+                            section('All', [1, 'Ponder'], [3, 'Island']),
+                            outside('Maybeboard', [1, 'Shark']),
+                        ],
+                    },
+                ],
+                1,
+            ],
+            [
+                [
+                    first,
+                    { ...first, sections: [lands] },
+                    first,
+                    { ...first, notes: 'Other' },
+                ],
+                3,
+            ],
+            [[content(), first, { ...first, name: 'Other' }], 2],
+            [[first, content(), { ...content(), name: 'Other' }], 2],
+            [[content(), { ...content(), name: 'Other' }], 1],
+        ];
+        const savedAt = (number: number) => {
+            return `2026-01-0${number}T00:00:00.000Z`;
+        };
+        for (const [index, [versions]] of decks.entries()) {
+            const id = `deck ${index}`;
+            await sql`
+                insert into decks (id, user_id, content, version)
+                values (
+                    ${id}, 1, ${JSON.stringify(versions.at(-1))},
+                    ${versions.length}
+                )
+            `.execute(database);
+            for (const [at, version] of versions.entries()) {
+                await sql`
+                    insert into versions
+                        (deck_id, number, content, size, saved_at)
+                    values (
+                        ${id}, ${at + 1}, ${JSON.stringify(version)}, 0,
+                        ${savedAt(at + 1)}
+                    )
+                `.execute(database);
+            }
+        }
+        await migrate(database);
+        const rows = await database
+            .selectFrom('decks')
+            .select('updated_at')
+            .orderBy('id')
+            .execute();
+        assert.deepEqual(
+            rows.map((row) => {
+                return row.updated_at.toISOString();
+            }),
+            decks.map(([, last]) => {
+                return savedAt(last);
+            }),
+        );
     });
 });
 

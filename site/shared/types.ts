@@ -61,7 +61,6 @@ export type Deck = {
     id: string;
     mine: boolean;
     owner: string;
-    savedAt: string;
     version: number;
 };
 
@@ -78,7 +77,8 @@ export type DeckSummary = {
     name: string;
     // the sections that are not in the deck
     outside: Array<{ cards: string[]; name: string }>;
-    savedAt: string;
+    // when the cards that are in the deck changed
+    updatedAt: string;
 };
 
 export type Profile = { decks: DeckSummary[]; username: string };
