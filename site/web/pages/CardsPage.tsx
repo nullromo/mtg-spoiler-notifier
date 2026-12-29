@@ -28,7 +28,7 @@ export const CardsPage = () => {
     );
 
     return (
-        <main className='page wide'>
+        <main className='page'>
             <input
                 aria-label='Find a card'
                 autoFocus

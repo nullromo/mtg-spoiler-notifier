@@ -1,7 +1,11 @@
 // Touch screens scroll the part below the menu, and others scroll the whole page.
-// The one that does not scroll stays at zero
+// On wide screens, the parts of a deck scroll separately. Anything that does not
+// scroll stays at zero
 const scrollers = () => {
-    return [document.documentElement, ...document.querySelectorAll('.screen')];
+    return [
+        document.documentElement,
+        ...document.querySelectorAll('.screen, .pane'),
+    ];
 };
 
 export const scrolledTo = () => {

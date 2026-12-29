@@ -82,10 +82,12 @@ export const HistoryPage = () => {
                             <h2 className='version-name'>
                                 {version.data.content.name}
                             </h2>
-                            <DeckOutline
-                                candidates={[]}
-                                content={version.data.content}
-                            />
+                            <div className='version-cards'>
+                                <DeckOutline
+                                    candidates={[]}
+                                    content={version.data.content}
+                                />
+                            </div>
                             {version.data.content.primer.trim() !== '' && (
                                 <section className='outline-part'>
                                     <h2>Primer</h2>

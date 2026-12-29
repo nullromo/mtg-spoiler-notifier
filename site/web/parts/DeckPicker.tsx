@@ -33,6 +33,7 @@ const DeckGlance = ({
                 {deck.commanderImage !== null && (
                     <img
                         alt={deck.commander ?? ''}
+                        data-card={deck.commander ?? undefined}
                         src={imageURL(deck.commanderImage, 'thumb')}
                     />
                 )}
@@ -202,7 +203,10 @@ export const DeckPicker = ({
                                         }}
                                         type='checkbox'
                                     />
-                                    <span className='thumb'>
+                                    <span
+                                        className='thumb'
+                                        data-card={deck.commander ?? undefined}
+                                    >
                                         {deck.commanderImage !== null && (
                                             <img
                                                 alt=''

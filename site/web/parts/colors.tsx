@@ -1,5 +1,7 @@
 import type { Color } from '../../shared/types.ts';
 import { COLORS } from '../../shared/types.ts';
+import type { ColorChoice } from './deckListView.ts';
+import { chooseColor } from './deckListView.ts';
 
 const COLOR_NAMES: Record<string, string> = {
     B: 'black',
@@ -58,6 +60,40 @@ export const Cost = ({ cost }: { cost: string }) => {
     );
 };
 
+const Choices = <T extends ColorChoice>({
+    choices,
+    chosen,
+    label,
+    onChoose,
+}: {
+    choices: readonly T[];
+    chosen: readonly T[];
+    label: string;
+    onChoose: (choice: T) => void;
+}) => {
+    return (
+        <div aria-label={label} className='pips' role='group' title={label}>
+            {choices.map((choice) => {
+                return (
+                    <button
+                        aria-label={COLOR_NAMES[choice]}
+                        aria-pressed={chosen.includes(choice)}
+                        className={`pip pip-${choice} pip-choice`}
+                        key={choice}
+                        onClick={() => {
+                            onChoose(choice);
+                        }}
+                        type='button'
+                    >
+                        {choice}
+                    </button>
+                );
+            })}
+        </div>
+    );
+};
+
+// For saying which colors a deck has
 export const ColorPicker = ({
     colors,
     label,
@@ -68,30 +104,39 @@ export const ColorPicker = ({
     onChange: (colors: Color[]) => void;
 }) => {
     return (
-        <div aria-label={label} className='pips' role='group' title={label}>
-            {COLORS.map((color) => {
-                const on = colors.includes(color);
-                return (
-                    <button
-                        aria-label={COLOR_NAMES[color]}
-                        aria-pressed={on}
-                        className={`pip pip-${color} pip-choice`}
-                        key={color}
-                        onClick={() => {
-                            onChange(
-                                on
-                                    ? colors.filter((other) => {
-                                          return other !== color;
-                                      })
-                                    : [...colors, color],
-                            );
-                        }}
-                        type='button'
-                    >
-                        {color}
-                    </button>
+        <Choices
+            choices={COLORS}
+            chosen={colors}
+            label={label}
+            onChoose={(color) => {
+                onChange(
+                    colors.includes(color)
+                        ? colors.filter((other) => {
+                              return other !== color;
+                          })
+                        : [...colors, color],
                 );
-            })}
-        </div>
+            }}
+        />
+    );
+};
+
+// For finding decks, which can also be the ones without colors
+export const ColorFilter = ({
+    chosen,
+    onChange,
+}: {
+    chosen: ColorChoice[];
+    onChange: (chosen: ColorChoice[]) => void;
+}) => {
+    return (
+        <Choices
+            choices={[...COLORS, 'C']}
+            chosen={chosen}
+            label='Only decks with these colors'
+            onChoose={(choice) => {
+                onChange(chooseColor(chosen, choice));
+            }}
+        />
     );
 };

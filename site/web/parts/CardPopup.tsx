@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Card } from '../../shared/types.ts';
 import { api } from '../api.ts';
-import { CardImage } from './card.tsx';
+import { CardFace } from './card.tsx';
+import { findKnown } from './knownCards.ts';
 
 const GAP = 18;
 const MARGIN = 8;
+// a picture on the page that is at least this wide can be read where it is
+const READABLE = 300;
 
 // Puts the popup beside the mouse, and moves it as far as it takes to fit in the
 // window
@@ -23,15 +26,26 @@ const place = (popup: HTMLElement | null, mouse: { x: number; y: number }) => {
     popup.style.transform = `translate(${left}px, ${top}px)`;
 };
 
-// Shows a picture beside the mouse while it is over anything on the page that
-// has the name of a card in a data-card attribute
-export const CardPopup = ({ cards }: { cards: Record<string, Card> }) => {
+const nameUnder = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) {
+        return null;
+    }
+    const over = event.target.closest('[data-card]');
+    return over === null ||
+        (over.matches('.card-image') && over.clientWidth >= READABLE)
+        ? null
+        : over.getAttribute('data-card');
+};
+
+// Shows a large picture beside the mouse while it is over anything that has the
+// name of a card in a data-card attribute, on any page
+export const CardPopup = () => {
     const [name, setName] = useState<string | null>(null);
-    // cards that are not part of the deck, such as ones in its primer
+    // cards that no page has shown, such as ones in a primer
     const [others, setOthers] = useState<Record<string, Card>>({});
     const popup = useRef<HTMLDivElement>(null);
     const mouse = useRef({ x: 0, y: 0 });
-    const card = name === null ? undefined : (cards[name] ?? others[name]);
+    const card = name === null ? undefined : (findKnown(name) ?? others[name]);
     const missing = card === undefined ? name : null;
 
     useLayoutEffect(() => {
@@ -41,11 +55,7 @@ export const CardPopup = ({ cards }: { cards: Record<string, Card> }) => {
     useEffect(() => {
         const follow = (event: PointerEvent) => {
             mouse.current = { x: event.clientX, y: event.clientY };
-            const over =
-                event.pointerType === 'mouse' && event.target instanceof Element
-                    ? event.target.closest('[data-card]')
-                    : null;
-            setName(over?.getAttribute('data-card') ?? null);
+            setName(nameUnder(event));
             place(popup.current, mouse.current);
         };
         const hide = () => {
@@ -88,13 +98,11 @@ export const CardPopup = ({ cards }: { cards: Record<string, Card> }) => {
     });
     return (
         <div aria-hidden className='card-popup' ref={popup}>
-            {faces.map((front, index) => {
+            {faces.map((image, index) => {
                 return (
-                    <CardImage
-                        card={{ ...card, back: null, front }}
-                        key={`${card.name} ${index}`}
-                        size='display'
-                    />
+                    <span className='card-image' key={`${card.name} ${index}`}>
+                        <CardFace card={card} image={image} size='display' />
+                    </span>
                 );
             })}
         </div>

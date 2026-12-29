@@ -4,7 +4,7 @@
     --empty: #eceef3;
     --ink: #16181d;
     --line: #dfe1e8;
-    --menu: 60px;
+    --menu: 48px;
     --muted: #5a6070;
     --picked: #e9efff;
 }
@@ -92,7 +92,7 @@ button:disabled {
     opacity: 0.5;
 }
 
-input:not([type='checkbox']),
+input:not([type='checkbox'], [type='range']),
 select,
 textarea {
     height: 44px;
@@ -112,6 +112,12 @@ textarea {
     height: auto;
     padding: 12px 14px;
     resize: vertical;
+}
+
+input[type='range'] {
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
 }
 
 input[type='checkbox'] {
@@ -249,17 +255,12 @@ nav .nav-end {
     display: flex;
     flex-direction: column;
     gap: 24px;
-    max-width: 1040px;
-    margin: 0 auto;
     padding: 28px 32px 48px;
 }
 
 .page.narrow {
     max-width: 520px;
-}
-
-.page.wide {
-    max-width: 1280px;
+    margin: 0 auto;
 }
 
 .bar {
@@ -283,6 +284,20 @@ nav .nav-end {
     gap: 8px;
     margin-left: auto;
     white-space: nowrap;
+}
+
+.sort label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+}
+
+/* as wide for one direction as for the other */
+.sort button {
+    flex: none;
+    width: 142px;
+    padding: 0;
 }
 
 .form {
@@ -376,8 +391,16 @@ nav .nav-end {
 /* card pictures */
 
 .card-image {
+    container-type: inline-size;
     position: relative;
     display: block;
+}
+
+.open {
+    display: block;
+    width: 100%;
+    border-radius: 4.76% / 3.42%;
+    text-align: left;
 }
 
 .card-image img,
@@ -394,6 +417,7 @@ nav .nav-end {
     gap: 8px;
     padding: 8%;
     overflow: auto;
+    font-size: clamp(10px, 8cqi, 16px);
     white-space: pre-line;
 }
 
@@ -408,6 +432,15 @@ nav .nav-end {
     color: #ffffff;
     font-size: 15px;
     font-weight: 600;
+}
+
+@container (max-width: 180px) {
+    .flip {
+        min-height: 28px;
+        padding: 0 8px;
+        border-radius: 7px;
+        font-size: 12px;
+    }
 }
 
 .thumb {
@@ -463,9 +496,9 @@ nav .nav-end {
     min-height: 0;
 }
 
-/* everything else on the screen is 265px tall, with room for a message */
+/* everything else below the menu is 209px tall, with room for a message */
 .review-card .card-image {
-    width: min(100%, calc((100svh - 265px) * 672 / 936));
+    width: min(100%, calc((100svh - var(--menu) - 209px) * 672 / 936));
     margin: auto;
 }
 
@@ -549,9 +582,7 @@ nav .nav-end {
 .spam {
     display: flex;
     flex-direction: column;
-    max-width: 1040px;
     min-height: calc(100svh - var(--menu));
-    margin: 0 auto;
 }
 
 .spam-all,
@@ -616,6 +647,12 @@ nav .nav-end {
     padding: 12px 16px 24px;
     border-top: 1px solid var(--line);
     background: #ffffff;
+}
+
+.spam-foot > * {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
 }
 
 /* finding cards */
@@ -827,9 +864,12 @@ nav .nav-end {
     overflow-wrap: anywhere;
 }
 
-/* lists of decks */
+/* lists of decks: rows, side by side where there is room */
 
 .deck-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(480px, 100%), 1fr));
+    column-gap: 40px;
     border-top: 2px solid var(--ink);
 }
 
@@ -838,7 +878,7 @@ nav .nav-end {
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 20px;
-    min-height: 84px;
+    min-height: 80px;
     padding: 9px 8px;
     border-bottom: 1px solid var(--line);
 }
@@ -864,8 +904,15 @@ nav .nav-end {
     text-decoration: underline;
 }
 
+.deck-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+}
+
 .deck-count {
-    flex: 0 0 150px;
+    flex: none;
     color: var(--muted);
 }
 
@@ -878,15 +925,10 @@ nav .nav-end {
     font-weight: 600;
 }
 
-.deck-date {
-    flex: 0 0 180px;
-}
-
 /* one deck */
 
 .page.deck {
-    gap: 8px;
-    max-width: 1280px;
+    gap: 0;
     padding-top: 0;
 }
 
@@ -897,21 +939,25 @@ nav .nav-end {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    padding: 20px 0 14px;
+    gap: 8px 20px;
+    padding: 8px 0;
     background: #ffffff;
 }
 
 .deck-title {
     display: flex;
     flex: 1 1 320px;
-    flex-direction: column;
-    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 16px;
     min-width: 0;
 }
 
+.deck-title h1 {
+    font-size: 24px;
+}
+
 .back {
-    align-self: flex-start;
     font-weight: 600;
     text-decoration: none;
 }
@@ -921,11 +967,12 @@ nav .nav-end {
 }
 
 .deck-title input {
-    width: 100%;
-    max-width: 420px;
-    height: 46px;
+    flex: 0 1 auto;
+    min-width: 200px;
+    height: 38px;
+    field-sizing: content;
     padding: 0 10px;
-    font-size: 28px;
+    font-size: 20px;
     font-weight: 700;
 }
 
@@ -934,6 +981,27 @@ nav .nav-end {
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 14px;
+}
+
+.deck-tools,
+.deck-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.deck-tools {
+    margin-left: auto;
+}
+
+.card-size {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+}
+
+.card-size input {
+    width: 150px;
 }
 
 .views {
@@ -945,18 +1013,13 @@ nav .nav-end {
 
 .views button {
     height: 42px;
-    padding: 0 18px;
+    padding: 0 16px;
     font-weight: 600;
 }
 
 .views button[aria-pressed='true'] {
     background: var(--ink);
     color: #ffffff;
-}
-
-.deck-buttons {
-    display: flex;
-    gap: 12px;
 }
 
 .deck-error {
@@ -1019,7 +1082,7 @@ nav .nav-end {
 .deck-body {
     display: flex;
     align-items: flex-start;
-    gap: 36px;
+    gap: 32px;
 }
 
 .groups,
@@ -1033,7 +1096,74 @@ nav .nav-end {
 }
 
 .side {
-    flex: 0 0 420px;
+    flex: 0 0 clamp(400px, 32%, 640px);
+}
+
+/* the sections of a deck. Names fill as many columns as there is room for, and
+   pictures use the whole width */
+
+.flow {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+}
+
+.flow-list {
+    display: block;
+    columns: 330px;
+    column-gap: 32px;
+}
+
+.flow-list.flow-edit {
+    columns: 440px;
+}
+
+.flow-list .group + .group {
+    margin-top: 24px;
+}
+
+/* a section goes on in the next column only when it is long, and then with more
+   than one name on each side */
+.flow-list .group:not(:has(li:nth-child(11))) {
+    break-inside: avoid;
+}
+
+.flow-list .group-head,
+.flow-list li:first-child,
+.flow-list li:nth-last-child(2) {
+    break-after: avoid;
+}
+
+.flow-list li {
+    break-inside: avoid;
+}
+
+/* On a wide screen, the deck fills the window below the menu. Its sections
+   scroll separately from the notes and candidates, so both stay in view */
+@media (min-width: 961px) {
+    .page.deck {
+        height: calc(100svh - var(--menu));
+        padding-bottom: 0;
+    }
+
+    .deck-body,
+    .page.deck > .pane {
+        flex: 1;
+        align-items: stretch;
+        min-height: 0;
+    }
+
+    /* the extra space on the left is for the outline of what has the focus */
+    .pane {
+        margin-left: -6px;
+        padding: 6px 10px 32px 6px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .side.pane {
+        margin-right: -22px;
+    }
 }
 
 .groups > .danger {
@@ -1202,7 +1332,7 @@ nav .nav-end {
 }
 
 .card-popup .card-image {
-    width: min(280px, 44vw, calc((100svh - 16px) * 672 / 936));
+    width: min(336px, 44vw, calc((100svh - 16px) * 672 / 936));
 }
 
 .card-popup .card-image img,
@@ -1235,15 +1365,18 @@ nav .nav-end {
     width: min(100%, 420px, calc((100svh - 32px) * 672 / 936));
 }
 
+/* A row is filled by making its pictures wider than the chosen size, but not by
+   so much that they stop looking like that size */
 .pictures {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(196px, 44%), 1fr));
-    gap: 16px 14px;
-    padding-top: 12px;
-}
+    --card: var(--card-size);
 
-.side .pictures {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(var(--card), 100%), 1fr)
+    );
+    gap: 14px 12px;
+    padding-top: 12px;
 }
 
 .pictures li {
@@ -1251,6 +1384,7 @@ nav .nav-end {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    max-width: calc(var(--card) * 1.35);
 }
 
 .many {
@@ -1309,6 +1443,7 @@ nav .nav-end {
     flex-direction: column;
     gap: 24px;
     max-width: 760px;
+    margin: 0 auto;
 }
 
 .primer textarea {
@@ -1378,6 +1513,19 @@ nav .nav-end {
     min-width: 0;
 }
 
+.version-cards {
+    columns: 320px;
+    column-gap: 16px;
+}
+
+.version-cards .outline-part h2 {
+    break-after: avoid;
+}
+
+.version .notes-text {
+    max-width: 760px;
+}
+
 .version-name {
     padding: 14px 16px 0;
     font-size: 24px;
@@ -1386,6 +1534,37 @@ nav .nav-end {
 @media (pointer: coarse) {
     .deck-head {
         top: 0;
+    }
+}
+
+/* a mouse does not need buttons and rows as large as a finger does */
+@media not (pointer: coarse) {
+    .deck-tools .outline,
+    .deck-tools .primary {
+        min-height: 36px;
+        padding: 0 14px;
+    }
+
+    .views button {
+        height: 34px;
+        padding: 0 14px;
+    }
+
+    .deck-head .add-card input,
+    .deck-head .add-card select {
+        height: 38px;
+    }
+
+    .deck-head .card-search ul {
+        top: 42px;
+    }
+
+    .rows li {
+        min-height: 30px;
+    }
+
+    .rows .card-name {
+        padding: 3px 0;
     }
 }
 
@@ -1426,8 +1605,7 @@ nav .nav-end {
     }
 
     .bar .sort {
-        flex: 1 1 0;
-        min-width: 0;
+        flex: 1 0 100%;
     }
 
     .sort select {
@@ -1455,20 +1633,28 @@ nav .nav-end {
         font-size: 28px;
     }
 
-    .deck-date {
-        flex: 0 1 auto;
+    /* below the name, and only when there is something to look at */
+    .deck-count {
+        margin-left: 66px;
     }
 
-    .deck-count {
-        flex: 0 0 auto;
+    .deck-count:not(:has(.waiting)) {
+        display: none;
     }
 
     .deck-head {
         position: static;
+        padding-bottom: 16px;
     }
 
-    .deck-buttons {
+    .deck-tools {
         flex-wrap: wrap;
+        margin-left: 0;
+    }
+
+    /* two pictures fit beside each other on any phone at the starting size */
+    .pictures {
+        --card: calc(var(--card-size) * 0.8);
     }
 
     .rows .cost {

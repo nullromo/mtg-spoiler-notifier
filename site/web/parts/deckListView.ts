@@ -6,8 +6,12 @@ import { COLORS } from '../../shared/types.ts';
 
 export type Sort = keyof typeof SORTS;
 
+// C is for decks without colors
+export type ColorChoice = Color | 'C';
+
 export type DeckListView = {
-    colors: Color[];
+    colors: ColorChoice[];
+    descending: boolean;
     query: string;
     sort: Sort;
 };
@@ -33,46 +37,75 @@ const colorKey = (deck: DeckSummary) => {
 
 const SORTS = {
     candidates: (a: DeckSummary, b: DeckSummary) => {
-        return b.candidates.length - a.candidates.length;
+        return a.candidates.length - b.candidates.length;
     },
     color: (a: DeckSummary, b: DeckSummary) => {
         return colorKey(a).localeCompare(colorKey(b));
     },
     name: byName,
-    newest: (a: DeckSummary, b: DeckSummary) => {
-        return b.savedAt.localeCompare(a.savedAt);
-    },
-    oldest: (a: DeckSummary, b: DeckSummary) => {
+    updated: (a: DeckSummary, b: DeckSummary) => {
         return a.savedAt.localeCompare(b.savedAt);
     },
 };
 
 export const SORT_NAMES: Array<[Sort, string]> = [
-    ['candidates', 'Most candidates'],
+    ['candidates', 'Candidates'],
     ['name', 'Name'],
     ['color', 'Color'],
-    ['newest', 'Recently updated'],
-    ['oldest', 'Longest since an update'],
+    ['updated', 'Last updated'],
 ];
+
+// Each way of sorting starts in the direction that is the most useful for it:
+// the most candidates and the latest update, but names from A to Z
+export const startSort = (sort: Sort) => {
+    return {
+        descending: sort === 'candidates' || sort === 'updated',
+        sort,
+    };
+};
 
 export const START: DeckListView = {
     colors: [],
     query: '',
-    sort: 'candidates',
+    ...startSort('candidates'),
+};
+
+// Turns one choice on or off. No deck is colorless and also has a color, so
+// those two kinds of choices replace each other
+export const chooseColor = (
+    chosen: ColorChoice[],
+    choice: ColorChoice,
+): ColorChoice[] => {
+    if (chosen.includes(choice)) {
+        return chosen.filter((other) => {
+            return other !== choice;
+        });
+    }
+    return choice === 'C'
+        ? ['C']
+        : [
+              ...chosen.filter((other) => {
+                  return other !== 'C';
+              }),
+              choice,
+          ];
 };
 
 // The decks that have all of the chosen colors, and the text in their name or
-// in the name of one of their cards
+// in the name of one of their cards. Decks that are tied are in order of name in
+// both directions
 export const listDecks = (
     decks: DeckSummary[],
-    { colors, query, sort }: DeckListView,
+    { colors, descending, query, sort }: DeckListView,
 ) => {
     const wanted = query.trim().toLowerCase();
     return decks
         .filter((deck) => {
             return (
                 colors.every((color) => {
-                    return deck.colors.includes(color);
+                    return color === 'C'
+                        ? deck.colors.length === 0
+                        : deck.colors.includes(color);
                 }) &&
                 [
                     deck.name,
@@ -87,11 +120,12 @@ export const listDecks = (
             );
         })
         .sort((a, b) => {
-            return SORTS[sort](a, b) || byName(a, b);
+            const order = SORTS[sort](a, b);
+            return (descending ? -order : order) || byName(a, b);
         });
 };
 
-const KEY = 'deck-list';
+const KEY = 'decks-view';
 
 export const keepView = (kept: Kept) => {
     try {

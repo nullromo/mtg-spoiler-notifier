@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Card } from '../../shared/types.ts';
+import { know } from './knownCards.ts';
 
 // Scryfall's sizes: 100, 488, and 672 pixels wide
 type Size = 'display' | 'grid' | 'thumb';
@@ -8,27 +9,62 @@ export const imageURL = (grid: string, size: Size) => {
     return grid.replace('/grid/', `/${size}/`);
 };
 
-// One card, as large as the space it is given. A card without a picture is
-// written out instead
-export const CardImage = ({ card, size }: { card: Card; size: Size }) => {
+// One side of a card. A side without a picture is written out instead
+export const CardFace = ({
+    card,
+    image,
+    size,
+}: {
+    card: Card;
+    image: string | null;
+    size: Size;
+}) => {
+    return image === null ? (
+        <span className='card-text'>
+            <strong>{card.name}</strong>
+            <span>{card.cost}</span>
+            <span>{card.typeLine}</span>
+            <span>{card.text}</span>
+        </span>
+    ) : (
+        <img
+            alt={card.name}
+            draggable={false}
+            loading={size === 'grid' ? 'lazy' : 'eager'}
+            src={imageURL(image, size)}
+        />
+    );
+};
+
+// One card, as large as the space it is given
+export const CardImage = ({
+    card,
+    onOpen,
+    size,
+}: {
+    card: Card;
+    onOpen?: () => void;
+    size: Size;
+}) => {
     const [showBack, setShowBack] = useState(false);
-    const image = showBack ? card.back : card.front;
+    useEffect(() => {
+        know({ [card.name]: card });
+    }, [card]);
+    const face = (
+        <CardFace
+            card={card}
+            image={showBack ? card.back : card.front}
+            size={size}
+        />
+    );
     return (
-        <span className='card-image'>
-            {image === null ? (
-                <span className='card-text'>
-                    <strong>{card.name}</strong>
-                    <span>{card.cost}</span>
-                    <span>{card.typeLine}</span>
-                    <span>{card.text}</span>
-                </span>
+        <span className='card-image' data-card={card.name}>
+            {onOpen === undefined ? (
+                face
             ) : (
-                <img
-                    alt={card.name}
-                    draggable={false}
-                    loading={size === 'grid' ? 'lazy' : 'eager'}
-                    src={imageURL(image, size)}
-                />
+                <button className='open' onClick={onOpen} type='button'>
+                    {face}
+                </button>
             )}
             {card.back !== null && (
                 <button

@@ -10,7 +10,7 @@ import type { DeckSummary } from '../../shared/types.ts';
 import { formatDate } from '../hooks.ts';
 import { scrollTo, scrolledTo } from '../scrolling.ts';
 import { imageURL } from './card.tsx';
-import { ColorPicker, Identity } from './colors.tsx';
+import { ColorFilter, Identity } from './colors.tsx';
 import type { DeckListView, Sort } from './deckListView.ts';
 import {
     SORT_NAMES,
@@ -18,6 +18,7 @@ import {
     findView,
     keepView,
     listDecks,
+    startSort,
 } from './deckListView.ts';
 
 export const DeckList = ({
@@ -68,37 +69,52 @@ export const DeckList = ({
                     type='search'
                     value={view.query}
                 />
-                <ColorPicker
-                    colors={view.colors}
-                    label='Only decks with these colors'
+                <ColorFilter
+                    chosen={view.colors}
                     onChange={(colors) => {
                         change({ colors });
                     }}
                 />
-                <label className='sort'>
-                    <span>Sort by</span>
-                    <select
-                        onChange={(event) => {
-                            change({ sort: event.target.value as Sort });
+                <div className='sort'>
+                    <label>
+                        <span>Sort by</span>
+                        <select
+                            onChange={(event) => {
+                                change(startSort(event.target.value as Sort));
+                            }}
+                            value={view.sort}
+                        >
+                            {SORT_NAMES.map(([sort, name]) => {
+                                return (
+                                    <option key={sort} value={sort}>
+                                        {name}
+                                    </option>
+                                );
+                            })}
+                        </select>
+                    </label>
+                    <button
+                        className='outline'
+                        onClick={() => {
+                            change({ descending: !view.descending });
                         }}
-                        value={view.sort}
+                        type='button'
                     >
-                        {SORT_NAMES.map(([sort, name]) => {
-                            return (
-                                <option key={sort} value={sort}>
-                                    {name}
-                                </option>
-                            );
-                        })}
-                    </select>
-                </label>
+                        {view.descending
+                            ? '\u2193 Descending'
+                            : '\u2191 Ascending'}
+                    </button>
+                </div>
             </div>
             <ul className='deck-list'>
                 {listed.map((deck) => {
                     const waiting = deck.candidates.length;
                     return (
                         <li key={deck.id}>
-                            <span className='thumb'>
+                            <span
+                                className='thumb'
+                                data-card={deck.commander ?? undefined}
+                            >
                                 {deck.commanderImage !== null && (
                                     <img
                                         alt={deck.commander ?? ''}
@@ -114,7 +130,12 @@ export const DeckList = ({
                                 <Link onClick={keep} to={`/decks/${deck.id}`}>
                                     {deck.name}
                                 </Link>
-                                <Identity colors={deck.colors} />
+                                <span className='deck-line'>
+                                    <Identity colors={deck.colors} />
+                                    <span className='muted small'>
+                                        Updated {formatDate(deck.savedAt)}
+                                    </span>
+                                </span>
                             </span>
                             <span className='deck-count'>
                                 <span className={waiting > 0 ? 'waiting' : ''}>
@@ -124,9 +145,6 @@ export const DeckList = ({
                                           ? '1 candidate'
                                           : `${waiting} candidates`}
                                 </span>
-                            </span>
-                            <span className='deck-date muted'>
-                                Updated {formatDate(deck.savedAt)}
                             </span>
                         </li>
                     );

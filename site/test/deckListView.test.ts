@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { DeckSummary } from '../shared/types.ts';
-import type { DeckListView } from '../web/parts/deckListView.ts';
+import type { DeckListView, Sort } from '../web/parts/deckListView.ts';
 import {
     START,
+    chooseColor,
     findView,
     keepView,
     listDecks,
+    startSort,
 } from '../web/parts/deckListView.ts';
 
 const deck = (name: string, overrides: Partial<DeckSummary>): DeckSummary => {
@@ -47,45 +49,56 @@ const names = (view: Partial<DeckListView>) => {
 };
 
 describe('looking at a list of decks', () => {
-    test('it can be sorted', () => {
-        assert.deepEqual(names({ sort: 'name' }), [
-            'Artifacts',
-            'Birds',
+    test('it can be sorted in both directions', () => {
+        const orders: Array<[Sort, string[]]> = [
+            ['name', ['Artifacts', 'Birds', 'Burn', 'Krakens']],
+            ['updated', ['Burn', 'Artifacts', 'Krakens', 'Birds']],
+            // fewer colors first, and then in the usual order of the colors
+            ['color', ['Artifacts', 'Burn', 'Birds', 'Krakens']],
+        ];
+        orders.forEach(([sort, order]) => {
+            assert.deepEqual(names({ descending: false, sort }), order);
+            assert.deepEqual(
+                names({ descending: true, sort }),
+                order.toReversed(),
+            );
+        });
+    });
+
+    test('decks that are tied stay in order of name', () => {
+        const tied = ['Artifacts', 'Birds', 'Krakens'];
+        assert.deepEqual(names({ descending: true, sort: 'candidates' }), [
             'Burn',
-            'Krakens',
+            ...tied,
         ]);
-        assert.deepEqual(names({ sort: 'newest' }), [
-            'Birds',
-            'Krakens',
-            'Artifacts',
+        assert.deepEqual(names({ descending: false, sort: 'candidates' }), [
+            ...tied,
             'Burn',
         ]);
-        assert.deepEqual(names({ sort: 'oldest' }), [
-            'Burn',
-            'Artifacts',
-            'Krakens',
-            'Birds',
-        ]);
-        // fewer colors first, and then in the usual order of the colors
-        assert.deepEqual(names({ sort: 'color' }), [
-            'Artifacts',
-            'Burn',
-            'Birds',
-            'Krakens',
-        ]);
-        // the ones that are tied are in order of name
-        assert.deepEqual(names({ sort: 'candidates' }), [
-            'Burn',
-            'Artifacts',
-            'Birds',
-            'Krakens',
-        ]);
+    });
+
+    test('each way of sorting starts in its most useful direction', () => {
+        assert.deepEqual(names(startSort('candidates')), names({}));
+        assert.equal(names(startSort('candidates'))[0], 'Burn');
+        assert.equal(names(startSort('updated'))[0], 'Birds');
+        assert.equal(names(startSort('name'))[0], 'Artifacts');
+        assert.equal(names(startSort('color'))[0], 'Artifacts');
     });
 
     test('decks need all of the chosen colors', () => {
         assert.deepEqual(names({ colors: ['U'] }), ['Birds', 'Krakens']);
         assert.deepEqual(names({ colors: ['G', 'U'] }), ['Krakens']);
         assert.deepEqual(names({ colors: ['B'] }), []);
+        assert.deepEqual(names({ colors: ['C'] }), ['Artifacts']);
+    });
+
+    test('colorless and the colors replace each other', () => {
+        assert.deepEqual(chooseColor([], 'U'), ['U']);
+        assert.deepEqual(chooseColor(['U'], 'G'), ['U', 'G']);
+        assert.deepEqual(chooseColor(['U', 'G'], 'U'), ['G']);
+        assert.deepEqual(chooseColor(['U', 'G'], 'C'), ['C']);
+        assert.deepEqual(chooseColor(['C'], 'R'), ['R']);
+        assert.deepEqual(chooseColor(['C'], 'C'), []);
     });
 
     test('text finds decks by name and by card, along with the colors', () => {

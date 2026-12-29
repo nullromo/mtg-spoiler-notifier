@@ -19,6 +19,7 @@ import { InboxPage } from './pages/InboxPage.tsx';
 import { NewDeckPage } from './pages/NewDeckPage.tsx';
 import { ProfilePage } from './pages/ProfilePage.tsx';
 import { SpamPage } from './pages/SpamPage.tsx';
+import { CardPopup } from './parts/CardPopup.tsx';
 import { Loading } from './parts/feedback.tsx';
 
 const Menu = () => {
@@ -133,6 +134,7 @@ export const App = () => {
             <div className='screen'>
                 <Pages />
             </div>
+            <CardPopup />
         </SessionContext>
     );
 };

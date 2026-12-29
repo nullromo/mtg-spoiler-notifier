@@ -1,4 +1,4 @@
-import type { DragEvent } from 'react';
+import type { CSSProperties, DragEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { deckChanges, deckSize } from '../../shared/decks.ts';
@@ -8,11 +8,12 @@ import { APIError, api, messageOf } from '../api.ts';
 import type { Loaded } from '../hooks.ts';
 import { useLoad, useSession, useTitle } from '../hooks.ts';
 import { CardImage } from '../parts/card.tsx';
-import { CardPopup } from '../parts/CardPopup.tsx';
 import { CardSearch } from '../parts/CardSearch.tsx';
+import { cardWidth, findCardSize, keepCardSize } from '../parts/cardSize.ts';
 import { ColorPicker, Cost, Identity } from '../parts/colors.tsx';
 import { findView } from '../parts/deckListView.ts';
 import { ErrorText, Loading } from '../parts/feedback.tsx';
+import { know } from '../parts/knownCards.ts';
 import { PasteNames } from '../parts/PasteNames.tsx';
 import { Primer } from '../parts/Primer.tsx';
 import { scrollTo } from '../scrolling.ts';
@@ -152,6 +153,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         return deck.mine ? findDraft(deck.id) : null;
     });
     const [view, setView] = useState<View>('list');
+    const [cardSize, setCardSize] = useState(findCardSize);
     const [zoomed, setZoomed] = useState<Card | null>(null);
     const [target, setTarget] = useState(CANDIDATES);
     const [busy, setBusy] = useState(false);
@@ -166,6 +168,10 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
             keepDraft(deck.id, draft);
         }
     }, [deck.id, deck.mine, draft]);
+
+    useEffect(() => {
+        know({ ...deck.cards, ...draft?.cards });
+    }, [deck.cards, draft?.cards]);
 
     const editing = draft !== null;
     const content = draft?.content ?? sorted(deck.content);
@@ -511,7 +517,13 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 {details === undefined ? (
                     <span>{card.name}</span>
                 ) : (
-                    <CardImage card={details} size='grid' />
+                    <CardImage
+                        card={details}
+                        onOpen={() => {
+                            setZoomed(details);
+                        }}
+                        size='grid'
+                    />
                 )}
                 {card.quantity > 1 && (
                     <span className='many'>{card.quantity}</span>
@@ -600,13 +612,26 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     const outside = visible.filter((group) => {
         return !group.inDeck && !isFixed(group);
     });
+    const flow = (listed: Group[]) => {
+        return (
+            <div
+                className={[
+                    'flow',
+                    view === 'list' ? 'flow-list' : '',
+                    editing ? 'flow-edit' : '',
+                ].join(' ')}
+            >
+                {listed.map(groupSection)}
+            </div>
+        );
+    };
     const groupSections = (
         <>
-            {visible
-                .filter((group) => {
+            {flow(
+                visible.filter((group) => {
                     return group.inDeck;
-                })
-                .map(groupSection)}
+                }),
+            )}
             {newSection(true)}
             {(editing || outside.length > 0) && (
                 <section aria-label='Not in the deck' className='outside'>
@@ -620,7 +645,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                             )}
                         </span>
                     </header>
-                    {outside.map(groupSection)}
+                    {flow(outside)}
                     {newSection(false)}
                 </section>
             )}
@@ -676,80 +701,99 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                         )}
                     </div>
                 </div>
-                <div
-                    aria-label='Show the deck as'
-                    className='views'
-                    role='group'
-                >
-                    {VIEWS.map((option) => {
-                        return (
-                            <button
-                                aria-pressed={view === option.id}
-                                key={option.id}
-                                onClick={() => {
-                                    setView(option.id);
-                                    scrollTo(0);
+                <div className='deck-tools'>
+                    {view === 'images' && (
+                        <label className='card-size'>
+                            <span>Size</span>
+                            <input
+                                aria-label='Size of the cards'
+                                max={100}
+                                min={0}
+                                onChange={(event) => {
+                                    const place = Number(event.target.value);
+                                    setCardSize(place);
+                                    keepCardSize(place);
                                 }}
-                                type='button'
-                            >
-                                {option.name}
-                            </button>
-                        );
-                    })}
-                </div>
-                {editing ? (
-                    <div className='deck-buttons'>
-                        <button
-                            className='outline'
-                            disabled={busy}
-                            onClick={cancel}
-                            type='button'
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            className='primary'
-                            disabled={busy}
-                            onClick={() => {
-                                void save(draft.version);
-                            }}
-                            type='button'
-                        >
-                            Save
-                        </button>
-                    </div>
-                ) : (
-                    <div className='deck-buttons'>
-                        <button
-                            className='outline'
-                            onClick={() => {
-                                void exportText();
-                            }}
-                            type='button'
-                        >
-                            {copied ? 'Copied' : 'Export text'}
-                        </button>
-                        {deck.mine && (
-                            <>
-                                <Link
-                                    className='outline'
-                                    to={`/decks/${deck.id}/history`}
-                                >
-                                    History
-                                </Link>
+                                type='range'
+                                value={cardSize}
+                            />
+                        </label>
+                    )}
+                    <div
+                        aria-label='Show the deck as'
+                        className='views'
+                        role='group'
+                    >
+                        {VIEWS.map((option) => {
+                            return (
                                 <button
-                                    className='primary'
+                                    aria-pressed={view === option.id}
+                                    key={option.id}
                                     onClick={() => {
-                                        setDraft(startDraft(deck));
+                                        setView(option.id);
+                                        scrollTo(0);
                                     }}
                                     type='button'
                                 >
-                                    Edit
+                                    {option.name}
                                 </button>
-                            </>
-                        )}
+                            );
+                        })}
                     </div>
-                )}
+                    {editing ? (
+                        <div className='deck-buttons'>
+                            <button
+                                className='outline'
+                                disabled={busy}
+                                onClick={cancel}
+                                type='button'
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                className='primary'
+                                disabled={busy}
+                                onClick={() => {
+                                    void save(draft.version);
+                                }}
+                                type='button'
+                            >
+                                Save
+                            </button>
+                        </div>
+                    ) : (
+                        <div className='deck-buttons'>
+                            <button
+                                className='outline'
+                                onClick={() => {
+                                    void exportText();
+                                }}
+                                type='button'
+                            >
+                                {copied ? 'Copied' : 'Export text'}
+                            </button>
+                            {deck.mine && (
+                                <>
+                                    <Link
+                                        className='outline'
+                                        to={`/decks/${deck.id}/history`}
+                                    >
+                                        History
+                                    </Link>
+                                    <button
+                                        className='primary'
+                                        onClick={() => {
+                                            setDraft(startDraft(deck));
+                                        }}
+                                        type='button'
+                                    >
+                                        Edit
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    )}
+                </div>
                 {error !== null && (
                     <div className='deck-error'>
                         <ErrorText>{error}</ErrorText>
@@ -795,31 +839,40 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 )}
             </div>
             {view === 'primer' ? (
-                <div className='primer'>
-                    {editing && (
-                        <>
-                            <textarea
-                                aria-label='Primer in Markdown'
-                                onChange={(event) => {
-                                    changeContent({
-                                        primer: event.target.value,
-                                    });
-                                }}
-                                placeholder='Write a primer in Markdown, with links like [[Sol Ring]]'
-                                value={content.primer}
-                            />
-                            <h2 className='rule'>Preview</h2>
-                        </>
-                    )}
-                    {content.primer.trim() === '' ? (
-                        <p className='muted'>No primer yet</p>
-                    ) : (
-                        <Primer text={content.primer} />
-                    )}
+                <div className='pane'>
+                    <div className='primer'>
+                        {editing && (
+                            <>
+                                <textarea
+                                    aria-label='Primer in Markdown'
+                                    onChange={(event) => {
+                                        changeContent({
+                                            primer: event.target.value,
+                                        });
+                                    }}
+                                    placeholder='Write a primer in Markdown, with links like [[Sol Ring]]'
+                                    value={content.primer}
+                                />
+                                <h2 className='rule'>Preview</h2>
+                            </>
+                        )}
+                        {content.primer.trim() === '' ? (
+                            <p className='muted'>No primer yet</p>
+                        ) : (
+                            <Primer text={content.primer} />
+                        )}
+                    </div>
                 </div>
             ) : (
-                <div className='deck-body'>
-                    <div className='groups'>
+                <div
+                    className='deck-body'
+                    style={
+                        {
+                            '--card-size': `${cardWidth(cardSize)}px`,
+                        } as CSSProperties
+                    }
+                >
+                    <div className='groups pane'>
                         {groupSections}
                         {editing && (
                             <button
@@ -833,7 +886,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                             </button>
                         )}
                     </div>
-                    <div className='side'>
+                    <div className='side pane'>
                         {notes}
                         {groups
                             .filter((group) => {
@@ -843,7 +896,6 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                     </div>
                 </div>
             )}
-            <CardPopup cards={cards} />
             {zoomed !== null && (
                 <Zoom
                     card={zoomed}
