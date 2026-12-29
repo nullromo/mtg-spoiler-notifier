@@ -64,7 +64,7 @@ export const Popover = ({
         const opener = anchor.current;
         const opened = panel.current;
         opener?.scrollIntoView({ block: 'nearest' });
-        opened?.querySelector<HTMLElement>('input, button')?.focus();
+        opened?.querySelector<HTMLElement>('input, button, a')?.focus();
         const press = (event: PointerEvent) => {
             if (
                 event.target instanceof Node &&

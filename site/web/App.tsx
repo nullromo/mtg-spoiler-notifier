@@ -22,6 +22,48 @@ import { ProfilePage } from './pages/ProfilePage.tsx';
 import { SpamPage } from './pages/SpamPage.tsx';
 import { CardPopup } from './parts/CardPopup.tsx';
 import { Loading } from './parts/feedback.tsx';
+import { MenuIcon } from './parts/icons.tsx';
+import { Popover } from './parts/Popover.tsx';
+
+// The links that a narrow screen has no room for beside the others
+const MORE = [
+    { name: 'Account', path: '/account' },
+    { name: 'About', path: '/about' },
+];
+
+const More = () => {
+    const { pathname } = useLocation();
+    const [open, setOpen] = useState(false);
+    const here = MORE.some(({ path }) => {
+        return path === pathname;
+    });
+    return (
+        <Popover
+            button={<MenuIcon />}
+            className={here ? 'nav-more active' : 'nav-more'}
+            label='Menu'
+            onToggle={setOpen}
+            open={open}
+        >
+            <div className='choices'>
+                {MORE.map(({ name, path }) => {
+                    return (
+                        <NavLink
+                            className='choice'
+                            key={path}
+                            onClick={() => {
+                                setOpen(false);
+                            }}
+                            to={path}
+                        >
+                            {name}
+                        </NavLink>
+                    );
+                })}
+            </div>
+        </Popover>
+    );
+};
 
 const Menu = () => {
     const { counts, user } = useSession();
@@ -53,11 +95,10 @@ const Menu = () => {
                 Spoilerpile
             </div>
             <div className='nav-links nav-end'>
-                <NavLink className='nav-about' to='/about'>
-                    About
-                </NavLink>
+                <NavLink to='/about'>About</NavLink>
                 {user !== null && <NavLink to='/account'>Account</NavLink>}
             </div>
+            {user !== null && <More />}
         </nav>
     );
 };

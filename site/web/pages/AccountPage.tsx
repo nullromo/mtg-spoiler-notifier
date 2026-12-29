@@ -47,8 +47,6 @@ export const AccountPage = () => {
                 <Link to={`/users/${session.user.username}`}>
                     Your public page
                 </Link>
-                <br />
-                <Link to='/about'>About Spoilerpile</Link>
             </p>
             <form
                 className='form'

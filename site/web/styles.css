@@ -315,6 +315,10 @@ nav .nav-end {
     justify-self: end;
 }
 
+.nav-more {
+    display: none;
+}
+
 /* pages */
 
 .deck-list,
@@ -1753,6 +1757,17 @@ img.miniature {
     outline: none;
 }
 
+a.choice {
+    display: flex;
+    align-items: center;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+a.choice.active {
+    font-weight: 700;
+}
+
 .choice.remove {
     color: #b3261e;
     font-weight: 600;
@@ -2072,7 +2087,7 @@ img.miniature {
         display: flex;
         justify-content: space-between;
         padding: 0 16px;
-        gap: clamp(4px, (100vw - 318px) / 4, 18px);
+        gap: clamp(4px, (100vw - 294px) / 4, 18px);
         font-size: 15px;
     }
 
@@ -2084,9 +2099,28 @@ img.miniature {
         gap: 4px;
     }
 
-    /* the account page has this link too */
-    .nav-about:not(:last-child) {
+    .nav-end:has(+ .nav-more) {
         display: none;
+    }
+
+    .nav-more {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        margin-right: -10px;
+        color: var(--muted);
+    }
+
+    .nav-more svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .nav-more.active {
+        box-shadow: inset 0 -3px 0 var(--accent);
+        color: var(--ink);
     }
 
     nav a span {
