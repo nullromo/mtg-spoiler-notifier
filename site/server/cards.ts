@@ -36,6 +36,7 @@ export const scryfallCardSchema = z.object({
     image_uris: imagesSchema,
     lang: z.string().optional(),
     layout: z.string(),
+    legalities: z.record(z.string(), z.string()).optional(),
     mana_cost: z.string().optional(),
     name: z.string().min(1),
     oracle_text: z.string().optional(),
@@ -106,6 +107,13 @@ export const toRow = (
     const oneImage = card.image_uris !== undefined;
     return {
         back: oneImage ? null : (faces[1]?.image_uris?.grid ?? null),
+        banned_in: Object.entries(card.legalities ?? {})
+            .filter(([, legality]) => {
+                return legality === 'banned';
+            })
+            .map(([format]) => {
+                return format;
+            }),
         colors: card.color_identity,
         cost:
             card.mana_cost ??
@@ -165,6 +173,7 @@ const writeSetting = async (database: AnyDatabase, key: string, at: Date) => {
 export const toCard = (row: CardRow, catalogAt: Date | null): Card => {
     return {
         back: row.back,
+        banned: row.banned_in,
         colors: row.colors,
         cost: row.cost,
         front: row.front,
@@ -210,6 +219,7 @@ export const saveCards = async (
                 return conflict.column('name').doUpdateSet((eb) => {
                     return {
                         back: eb.ref('excluded.back'),
+                        banned_in: eb.ref('excluded.banned_in'),
                         colors: eb.ref('excluded.colors'),
                         cost: eb.ref('excluded.cost'),
                         face_names: eb.ref('excluded.face_names'),

@@ -6,6 +6,7 @@ import { cardBelow, nextAfter, putBack, without } from '../web/pages/inbox.ts';
 const card = (name: string): InboxCard => {
     return {
         back: null,
+        banned: [],
         colors: [],
         cost: '',
         front: null,

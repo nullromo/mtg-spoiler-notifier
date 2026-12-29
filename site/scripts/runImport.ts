@@ -188,6 +188,7 @@ export const runImport = async (call: Call, options: Options) => {
         const content: DeckContent = {
             colors: row?.colors ?? deck?.colors ?? [],
             commander: match(deck?.commander ?? []),
+            format: null,
             name,
             notes: '',
             primer: deck?.primer ?? '',

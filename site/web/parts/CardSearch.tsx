@@ -1,11 +1,24 @@
 import { useEffect, useId, useState } from 'react';
+import type { Format } from '../../shared/formats.ts';
 import type { Card } from '../../shared/types.ts';
 import { useLoad } from '../hooks.ts';
+import { Miniature } from './card.tsx';
 import { Cost } from './colors.tsx';
 import { know } from './knownCards.ts';
+import { bannedIn } from './cardWarnings.ts';
+import { Warnings } from './Warnings.tsx';
 
-// A box that finds a card by part of its name
-export const CardSearch = ({ onPick }: { onPick: (card: Card) => void }) => {
+// A box that finds a card by part of its name. The ones that are present already
+// are dimmed, and can still be picked
+export const CardSearch = ({
+    format,
+    onPick,
+    present,
+}: {
+    format: Format | null;
+    onPick: (card: Card) => void;
+    present: Set<string>;
+}) => {
     const listID = useId();
     const [query, setQuery] = useState('');
     const [wanted, setWanted] = useState('');
@@ -83,6 +96,9 @@ export const CardSearch = ({ onPick }: { onPick: (card: Card) => void }) => {
                         return (
                             <li
                                 aria-selected={index === active}
+                                className={
+                                    present.has(card.name) ? 'present' : ''
+                                }
                                 data-card={card.name}
                                 id={`${listID}-${index}`}
                                 key={card.name}
@@ -93,7 +109,13 @@ export const CardSearch = ({ onPick }: { onPick: (card: Card) => void }) => {
                                 }}
                                 role='option'
                             >
-                                <span className='found-name'>{card.name}</span>
+                                <span className='found-name'>
+                                    <Miniature card={card} />
+                                    {card.name}
+                                    <Warnings
+                                        warnings={bannedIn(format, card)}
+                                    />
+                                </span>
                                 <Cost cost={card.cost} />
                             </li>
                         );

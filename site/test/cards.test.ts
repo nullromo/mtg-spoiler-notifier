@@ -78,6 +78,19 @@ describe('reading Scryfall cards', () => {
         assert.deepEqual([split.front, split.back], ['one.webp', null]);
     });
 
+    test('only the formats where a card is banned are kept', () => {
+        const legalities = {
+            commander: 'banned',
+            legacy: 'banned',
+            modern: 'not_legal',
+            standard: 'legal',
+            vintage: 'restricted',
+        };
+        const row = toRow(scryfallCard('Power', { legalities }), new Date());
+        assert.deepEqual(row.banned_in, ['commander', 'legacy']);
+        assert.deepEqual(toRow(scryfallCard('New'), new Date()).banned_in, []);
+    });
+
     test('the mana value is the one that Scryfall gives', () => {
         const value = (cmc?: number) => {
             const cost = { mana_cost: '{1}{U}{U} // {1}{U}' };
@@ -341,7 +354,7 @@ describe('the daily file', async () => {
     });
 
     test('it is read once a day, and again for what is new in it', async () => {
-        const older = await createDatabase('0006-colors-required');
+        const older = await createDatabase('0007-mana-values');
         const at = new Date('2026-01-01T00:00:00Z');
         const later = (hours: number) => {
             return new Date(at.getTime() + hours * 60 * 60 * 1000);

@@ -6,7 +6,8 @@ import type {
 } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { deckChanges, deckSize } from '../../shared/decks.ts';
+import { deckChanges, deckNames, deckSize } from '../../shared/decks.ts';
+import { FORMATS } from '../../shared/formats.ts';
 import { formatDeckText } from '../../shared/deckText.ts';
 import type {
     Card,
@@ -18,7 +19,7 @@ import type {
 import { APIError, api, messageOf } from '../api.ts';
 import type { Loaded } from '../hooks.ts';
 import { useLoad, useSession, useTitle } from '../hooks.ts';
-import { CardImage } from '../parts/card.tsx';
+import { CardImage, Miniature } from '../parts/card.tsx';
 import type { Lifted } from '../parts/cardDrag.ts';
 import { spotOf, useCardDrag } from '../parts/cardDrag.ts';
 import { CardSearch } from '../parts/CardSearch.tsx';
@@ -26,6 +27,7 @@ import { cardWidth, findCardSize, keepCardSize } from '../parts/cardSize.ts';
 import { ColorPicker, Cost, Identity } from '../parts/colors.tsx';
 import { findView } from '../parts/deckListView.ts';
 import { ErrorText, Loading } from '../parts/feedback.tsx';
+import { FormatPicker } from '../parts/FormatPicker.tsx';
 import { DownIcon, MoveIcon, PencilIcon } from '../parts/icons.tsx';
 import { know } from '../parts/knownCards.ts';
 import { sorted } from '../parts/deckOrder.ts';
@@ -33,6 +35,9 @@ import { NotesBox, NotesText } from '../parts/Notes.tsx';
 import { PasteNames } from '../parts/PasteNames.tsx';
 import { Popover } from '../parts/Popover.tsx';
 import { Primer } from '../parts/Primer.tsx';
+import { QuantityBox } from '../parts/QuantityBox.tsx';
+import { findWarnings } from '../parts/cardWarnings.ts';
+import { Warnings } from '../parts/Warnings.tsx';
 import { scrollTo } from '../scrolling.ts';
 import type { Draft } from './draft.ts';
 import {
@@ -205,7 +210,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     const navigate = useNavigate();
     const session = useSession();
     const [draft, setDraft] = useState<Draft | null>(() => {
-        return deck.mine ? findDraft(deck.id) : null;
+        return deck.mine ? findDraft(deck.id, deck.content) : null;
     });
     const [view, setView] = useState<View>('list');
     const [cardSize, setCardSize] = useState(findCardSize);
@@ -236,6 +241,12 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     const groups = groupsToShow(content, candidates);
     const changes = deckChanges(deck.content, content);
     const size = plural(deckSize(content));
+    const { forCandidate, forCard } = findWarnings(content, cards);
+    const warningsOf = (group: Group, card: DeckCard) => {
+        return group.id === CANDIDATES
+            ? forCandidate(card)
+            : forCard(group.id, card);
+    };
     // the section that new cards go to can be deleted in the meantime
     const { id: target, name: targetName } = groups.find((group) => {
         return group.id === chosenTarget;
@@ -498,28 +509,19 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
 
     const quantityBox = (group: Group, card: DeckCard) => {
         return group.id === CANDIDATES ? null : (
-            <input
-                aria-label={`Quantity of ${card.name}`}
-                className='quantity-box'
-                inputMode='numeric'
-                max={999}
-                min={1}
-                onChange={(event) => {
-                    const quantity = Math.round(Number(event.target.value));
+            <QuantityBox
+                label={`Quantity of ${card.name}`}
+                onChange={(quantity) => {
                     change((current) => {
                         return setQuantity(
                             current,
                             group.id,
                             card.name,
-                            Math.min(Math.max(quantity || 1, 1), 999),
+                            quantity,
                         );
                     });
                 }}
-                onFocus={(event) => {
-                    event.target.select();
-                }}
-                type='number'
-                value={card.quantity}
+                quantity={card.quantity}
             />
         );
     };
@@ -557,17 +559,6 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         );
     };
 
-    const nameOf = (card: DeckCard) => {
-        return (
-            <>
-                {card.name}
-                {cards[card.name]?.gone === true && (
-                    <span className='gone'>No longer on Scryfall</span>
-                )}
-            </>
-        );
-    };
-
     const row = (
         group: Group,
         card: DeckCard,
@@ -591,7 +582,16 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                     }}
                     type='button'
                 >
-                    {nameOf(card)}
+                    <Miniature card={details} />
+                    <span>
+                        {card.name}
+                        <Warnings warnings={warningsOf(group, card)} />
+                        {details?.gone === true && (
+                            <span className='chip chip-banned'>
+                                No longer on Scryfall
+                            </span>
+                        )}
+                    </span>
                 </button>
                 <Cost cost={details?.cost ?? ''} />
                 {editing && moveButton(group, card)}
@@ -618,9 +618,12 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                         size='grid'
                     />
                 )}
-                {card.quantity > 1 && (
-                    <span className='many'>{card.quantity}</span>
-                )}
+                <span className='picture-marks'>
+                    {card.quantity > 1 && (
+                        <span className='many'>{card.quantity}</span>
+                    )}
+                    <Warnings warnings={warningsOf(group, card)} />
+                </span>
                 {editing && (
                     <span className='picture-tools'>
                         {quantityBox(group, card)}
@@ -773,7 +776,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                         <Popover
                             button={<PencilIcon />}
                             className='icon-button'
-                            label='Edit the name and colors'
+                            label='Edit the deck'
                             {...popoverProps('deck')}
                         >
                             <form
@@ -805,6 +808,12 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                                         }}
                                     />
                                 </div>
+                                <FormatPicker
+                                    format={content.format}
+                                    onChange={(format) => {
+                                        changeContent({ format });
+                                    }}
+                                />
                                 <hr />
                                 <button
                                     className='danger'
@@ -820,6 +829,9 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                     )}
                     <div className='deck-facts muted'>
                         <Identity colors={content.colors} />
+                        {content.format !== null && (
+                            <span>{FORMATS[content.format]}</span>
+                        )}
                         <span>
                             {size}
                             {changes.added + changes.cut > 0 &&
@@ -951,11 +963,15 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 {editing && view !== 'primer' && (
                     <div className='add-card'>
                         <CardSearch
+                            format={content.format}
                             onPick={(card) => {
                                 change((current) => {
                                     return addCards(current, target, [card]);
                                 });
                             }}
+                            present={
+                                new Set([...deckNames(content), ...candidates])
+                            }
                         />
                         <Popover
                             button={

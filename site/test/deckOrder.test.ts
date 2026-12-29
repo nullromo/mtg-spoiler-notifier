@@ -11,6 +11,7 @@ const known = (values: Record<string, number>) => {
                 name,
                 {
                     back: null,
+                    banned: [],
                     colors: [],
                     cost: '',
                     front: null,

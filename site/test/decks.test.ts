@@ -351,6 +351,38 @@ describe('decks', async () => {
         assert.deepEqual((await read(id)).content.colors, []);
     });
 
+    test('a deck can have a format', async () => {
+        const id = await create({ format: 'modern' });
+        assert.equal((await read(id)).content.format, 'modern');
+        // a page that does not know about formats leaves it alone
+        const { format, ...older } = content();
+        assert.equal(format, null);
+        const answer = await person.send('PUT', `/api/decks/${id}`, {
+            candidatesAdded: [],
+            candidatesRemoved: [],
+            content: older,
+            startedFrom: 1,
+            version: 1,
+        });
+        assert.equal(answer.status, 200);
+        assert.equal((await read(id)).content.format, 'modern');
+        await save(id, 2, { format: null });
+        assert.equal((await read(id)).content.format, null);
+        const unknown = await person.send('PUT', `/api/decks/${id}`, {
+            candidatesAdded: [],
+            candidatesRemoved: [],
+            content: { ...older, format: 'constructor' },
+            startedFrom: 3,
+            version: 3,
+        });
+        assert.equal(unknown.status, 400);
+        const made = await person.ok<{ id: string }>('POST', '/api/decks', {
+            candidates: [],
+            content: older,
+        });
+        assert.equal((await read(made.id)).content.format, null);
+    });
+
     test('a profile lists the decks and hides the address', async () => {
         const profile = await site
             .visitor()
@@ -487,6 +519,64 @@ describe('decks from before the first migrations', async () => {
                 { cards: [], id: 's2', inDeck: true, name: 'Spells' },
             ]);
         });
+    });
+});
+
+describe('decks from before there were formats', async () => {
+    const database = await createDatabase('0007-mana-values');
+
+    test('the ones that have 100 cards are for Commander', async () => {
+        await sql`
+            insert into users (email, username, password_hash, inbox_start)
+            values ('ana@example.com', 'ana', '', now())
+        `.execute(database);
+        const { format, ...before } = content({ notes: 'Kept' });
+        assert.equal(format, null);
+        const add = async (id: string, ...sizes: number[]) => {
+            await sql`
+                insert into decks (id, user_id, content, version)
+                values (${id}, 1, ${JSON.stringify(before)}, ${sizes.length})
+            `.execute(database);
+            for (const [index, size] of sizes.entries()) {
+                await sql`
+                    insert into versions (deck_id, number, content, size)
+                    values (
+                        ${id}, ${index + 1}, ${JSON.stringify(before)}, ${size}
+                    )
+                `.execute(database);
+            }
+        };
+        await add('a', 60, 100);
+        await add('b', 100, 99);
+        await add('c');
+        await migrate(database);
+        const decks = await database
+            .selectFrom('decks')
+            .select(['content', 'id'])
+            .orderBy('id')
+            .execute();
+        assert.deepEqual(
+            decks.map((deck) => {
+                return deck.content;
+            }),
+            [
+                { ...before, format: 'commander' },
+                { ...before, format: null },
+                { ...before, format: null },
+            ],
+        );
+        const versions = await database
+            .selectFrom('versions')
+            .select(['content', 'deck_id', 'number'])
+            .orderBy('deck_id')
+            .orderBy('number')
+            .execute();
+        assert.deepEqual(
+            versions.map((version) => {
+                return version.content.format;
+            }),
+            ['commander', 'commander', null, null],
+        );
     });
 });
 

@@ -219,24 +219,39 @@ export const keepDraft = (deckID: string, draft: Draft | null) => {
     }
 };
 
-export const findDraft = (deckID: string): Draft | null => {
+export const findDraft = (deckID: string, saved: DeckContent): Draft | null => {
     try {
         const text = localStorage.getItem(storageKey(deckID));
         if (text === null) {
             return null;
         }
         const draft = JSON.parse(text) as Draft;
-        // drafts stay in the browser for any length of time, so one can lack
-        // the sides of its sections and its colors
+        // drafts stay in the browser for any length of time, so parts of one
+        // can be missing
         const sections = draft.content.sections.map(
             (section: Omit<Section, 'inDeck'> & Partial<Section>) => {
                 return { ...section, inDeck: section.inDeck ?? true };
             },
         );
-        const { colors } = draft.content as Partial<DeckContent>;
+        const { colors, format = saved.format } =
+            draft.content as Partial<DeckContent>;
+        const cards = Object.fromEntries(
+            Object.entries(draft.cards).map(
+                ([name, card]: [string, Card]): [string, Card] => {
+                    const { banned = [] } = card as Partial<Card>;
+                    return [name, { ...card, banned }];
+                },
+            ),
+        );
         return {
             ...draft,
-            content: { ...draft.content, colors: colors ?? [], sections },
+            cards,
+            content: {
+                ...draft.content,
+                colors: colors ?? [],
+                format,
+                sections,
+            },
         };
     } catch {
         return null;

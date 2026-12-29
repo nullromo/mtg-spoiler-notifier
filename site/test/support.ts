@@ -65,6 +65,7 @@ export const content = (overrides: Partial<DeckContent> = {}): DeckContent => {
     return {
         colors: [],
         commander: [],
+        format: null,
         name: 'Deck',
         notes: '',
         primer: '',

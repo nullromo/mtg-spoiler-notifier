@@ -20,6 +20,7 @@ import { content } from './support.ts';
 const card = (name: string): Card => {
     return {
         back: null,
+        banned: [],
         colors: [],
         cost: '',
         front: null,
@@ -178,7 +179,7 @@ describe('editing a deck', () => {
         use(storage);
         const draft = startDraft(deck);
         keepDraft('deck', draft);
-        assert.deepEqual(findDraft('deck'), draft);
+        assert.deepEqual(findDraft('deck', deck.content), draft);
         // a section that does not say which side it is on is in the deck, and a
         // deck that does not say its colors is colorless
         stored.forEach((text, key) => {
@@ -190,11 +191,27 @@ describe('editing a deck', () => {
             );
         });
         assert.match([...stored.values()].join(), /"colors":null/);
-        assert.deepEqual(findDraft('deck'), draft);
+        assert.deepEqual(findDraft('deck', deck.content), draft);
+        // one that does not know about formats keeps the one of the saved deck,
+        // and its cards are not banned anywhere
+        const older = addCards(draft, 's1', [card('Ponder')]);
+        keepDraft('deck', older);
+        stored.forEach((text, key) => {
+            stored.set(
+                key,
+                text
+                    .replace('"format":null,', '')
+                    .replaceAll('"banned":[],', ''),
+            );
+        });
+        assert.doesNotMatch([...stored.values()].join(), /format|banned/);
+        const found = findDraft('deck', { ...deck.content, format: 'modern' });
+        assert.equal(found?.content.format, 'modern');
+        assert.deepEqual(found.cards, older.cards);
         keepDraft('deck', null);
-        assert.equal(findDraft('deck'), null);
+        assert.equal(findDraft('deck', deck.content), null);
         use(undefined);
         keepDraft('deck', draft);
-        assert.equal(findDraft('deck'), null);
+        assert.equal(findDraft('deck', deck.content), null);
     });
 });

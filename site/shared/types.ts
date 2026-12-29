@@ -1,3 +1,5 @@
+import type { Format } from './formats.ts';
+
 // What the server and the browser say to each other. The words are defined in
 // .claude/CONTEXT.md
 
@@ -8,6 +10,8 @@ export type Color = (typeof COLORS)[number];
 export type Card = {
     // the other side of a double-faced card
     back: string | null;
+    // the formats that do not allow the card, by Scryfall's names for them
+    banned: string[];
     colors: Color[];
     cost: string;
     front: string | null;
@@ -39,10 +43,11 @@ export type Section = {
 // Everything that a save replaces. Candidates are not part of it, because they
 // can be filed from another device while the deck is being edited
 export type DeckContent = {
-    // null means that no color identity is registered, and an empty list means
-    // that the deck is colorless
+    // a deck without any colors is colorless
     colors: Color[];
     commander: DeckCard[];
+    // null when its owner has not said what the deck is for
+    format: Format | null;
     name: string;
     notes: string;
     primer: string;

@@ -26,6 +26,7 @@ export type Tables = {
     // name even after Scryfall has withdrawn the name
     cards: {
         back: string | null;
+        banned_in: string[];
         colors: Color[];
         cost: string;
         face_names: string[];
@@ -288,6 +289,33 @@ const migrations = {
             await sql`
                 delete from settings where key = 'catalog_refreshed_at'
             `.execute(database);
+        },
+    },
+    // A deck of 100 cards is taken to be for Commander, in its history too, so
+    // that going back to an earlier version keeps the format
+    '0008-formats': {
+        up: async (database: Kysely<unknown>) => {
+            await sql
+                .raw(
+                    `
+                    alter table cards
+                        add column banned_in text[] not null default '{}';
+                    delete from settings where key = 'catalog_refreshed_at';
+
+                    create temporary table formats on commit drop as
+                        select decks.id, jsonb_build_object('format',
+                            case when versions.size = 100 then 'commander' end
+                        ) as format
+                        from decks left join versions
+                            on versions.deck_id = decks.id
+                            and versions.number = decks.version;
+                    update decks set content = content || formats.format
+                    from formats where formats.id = decks.id;
+                    update versions set content = content || formats.format
+                    from formats where formats.id = versions.deck_id;
+                `,
+                )
+                .execute(database);
         },
     },
 };

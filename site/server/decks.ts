@@ -3,6 +3,7 @@ import type { Selectable } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { deckNames, deckSize, groupsOf } from '../shared/decks.ts';
+import { FORMAT_IDS } from '../shared/formats.ts';
 import type { DeckText } from '../shared/deckText.ts';
 import { MOST_COPIES, mergeCards } from '../shared/deckText.ts';
 import type {
@@ -33,7 +34,12 @@ const deckCards = z
     )
     .max(MOST_CARDS);
 
-export const contentSchema: z.ZodType<DeckContent> = z.object({
+// A page that has been open for a long time does not know about the format of
+// the deck, so it sends none
+export type SentContent = Omit<DeckContent, 'format'> &
+    Partial<Pick<DeckContent, 'format'>>;
+
+export const contentSchema: z.ZodType<SentContent> = z.object({
     // pages that have been open for a long time send null for a deck without any
     colors: z
         .array(z.enum(COLORS))
@@ -43,6 +49,7 @@ export const contentSchema: z.ZodType<DeckContent> = z.object({
             return colors ?? [];
         }),
     commander: deckCards,
+    format: z.enum(FORMAT_IDS).nullable().optional(),
     name: z
         .string()
         .trim()
@@ -221,11 +228,11 @@ export const readDeck = async (
 export const createDeck = async (
     database: Database,
     user: UserRow,
-    draft: { candidates: string[]; content: DeckContent },
+    draft: { candidates: string[]; content: SentContent },
 ) => {
     const { candidates, content } = await canonicalize(
         database,
-        draft.content,
+        { ...draft.content, format: draft.content.format ?? null },
         draft.candidates,
     );
     const id = newID();
@@ -301,7 +308,7 @@ const storeVersion = async (
 export type DeckChange = {
     candidatesAdded: string[];
     candidatesRemoved: string[];
-    content: DeckContent;
+    content: SentContent;
     // the version that was opened for editing
     startedFrom: number;
     // the version that this replaces. It is a later one when somebody chose to
@@ -347,9 +354,10 @@ export const saveDeck = async (
                 { version: deck.version },
             );
         }
+        const { format = deck.content.format } = change.content;
         const { candidates, content } = await canonicalize(
             transaction,
-            change.content,
+            { ...change.content, format },
             change.candidatesAdded,
         );
         const removed =

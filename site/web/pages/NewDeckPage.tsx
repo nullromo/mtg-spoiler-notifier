@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { withDefaultSections } from '../../shared/decks.ts';
+import type { Format } from '../../shared/formats.ts';
 import type { Color, ParsedDeck, Unmatched } from '../../shared/types.ts';
 import { api } from '../api.ts';
 import { useAction, useSession, useTitle } from '../hooks.ts';
 import { ColorPicker } from '../parts/colors.tsx';
 import { ErrorText } from '../parts/feedback.tsx';
+import { FormatPicker } from '../parts/FormatPicker.tsx';
 import { Corrections, correctionFor } from '../parts/PasteNames.tsx';
 
 export const NewDeckPage = () => {
@@ -15,6 +17,7 @@ export const NewDeckPage = () => {
     const { busy, error, run } = useAction();
     const [name, setName] = useState('');
     const [colors, setColors] = useState<Color[]>([]);
+    const [format, setFormat] = useState<Format | null>(null);
     const [text, setText] = useState('');
     const [unmatched, setUnmatched] = useState<Unmatched[]>([]);
     const [fixes, setFixes] = useState<Record<string, string>>({});
@@ -54,6 +57,7 @@ export const NewDeckPage = () => {
             content: {
                 colors,
                 commander: deck.commander,
+                format,
                 name,
                 notes: '',
                 primer: '',
@@ -96,6 +100,7 @@ export const NewDeckPage = () => {
                         onChange={setColors}
                     />
                 </div>
+                <FormatPicker format={format} onChange={setFormat} />
                 {unmatched.length === 0 ? (
                     <label className='field'>
                         <span>Deck list</span>

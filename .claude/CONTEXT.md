@@ -163,6 +163,18 @@ Having no colors is what colorless means, for cards and for decks, so colorless
 is not a color to pick.
 _Avoid_: Colors, color
 
+**Format**:
+The way of playing that a deck is for, such as Commander or Modern, if its owner
+has picked one. It only decides which warnings the cards get, such as being
+banned. The site does not stop anybody from putting any card in any deck.
+_Avoid_: Game type, legality
+
+**Warning**:
+A small mark on a card in a deck about something its owner may have missed: the
+card is banned in the format of the deck, it is in the deck more than once, or it
+is a candidate that is in the deck already.
+_Avoid_: Error, violation
+
 **Primer**:
 What a deck's owner has written about it, for anybody who opens the deck.
 _Avoid_: Description, guide

@@ -36,6 +36,23 @@ export const CardFace = ({
     );
 };
 
+// A tiny picture beside the name of a card. Its space is kept when there is no
+// picture, so that the names in a list line up
+export const Miniature = ({ card }: { card: Card | undefined }) => {
+    const image = card?.front ?? null;
+    return image === null ? (
+        <span className='miniature' />
+    ) : (
+        <img
+            alt=''
+            className='miniature'
+            draggable={false}
+            loading='lazy'
+            src={imageURL(image, 'thumb')}
+        />
+    );
+};
+
 // One card, as large as the space it is given
 export const CardImage = ({
     card,
