@@ -1,6 +1,7 @@
 import type { Card, DeckCard, DeckContent } from '../../shared/types.ts';
 import { sorted } from './deckOrder.ts';
 import { NotesText } from './Notes.tsx';
+import { Quantity } from './Quantity.tsx';
 
 type Group = { cards: DeckCard[]; id: string; name: string };
 
@@ -29,9 +30,10 @@ export const DeckOutline = ({
                     {group.cards.map((card) => {
                         return (
                             <li key={card.name}>
-                                <span className='quantity'>
-                                    {card.quantity}
-                                </span>
+                                <Quantity
+                                    quantity={card.quantity}
+                                    section={group.cards}
+                                />
                                 {card.name}
                             </li>
                         );

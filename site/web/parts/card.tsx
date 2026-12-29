@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import type { Card } from '../../shared/types.ts';
 import { know } from './knownCards.ts';
 
-// Scryfall's sizes: 100, 488, and 672 pixels wide
-type Size = 'display' | 'grid' | 'thumb';
+// The pictures that Scryfall has of a card: only its art, and the whole card in
+// several sizes. The largest is for one card, and the grid is for many
+type Size = 'art' | 'display' | 'grid' | 'thumb';
 
 export const imageURL = (grid: string, size: Size) => {
     return grid.replace('/grid/', `/${size}/`);
@@ -36,7 +37,7 @@ export const CardFace = ({
     );
 };
 
-// A tiny picture beside the name of a card. Its space is kept when there is no
+// The art of a card, tiny, beside its name. Its space is kept when there is no
 // picture, so that the names in a list line up
 export const Miniature = ({ card }: { card: Card | undefined }) => {
     const image = card?.front ?? null;
@@ -48,7 +49,7 @@ export const Miniature = ({ card }: { card: Card | undefined }) => {
             className='miniature'
             draggable={false}
             loading='lazy'
-            src={imageURL(image, 'thumb')}
+            src={imageURL(image, 'art')}
         />
     );
 };

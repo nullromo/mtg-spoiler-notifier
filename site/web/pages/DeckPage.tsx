@@ -35,6 +35,7 @@ import { NotesBox, NotesText } from '../parts/Notes.tsx';
 import { PasteNames } from '../parts/PasteNames.tsx';
 import { Popover } from '../parts/Popover.tsx';
 import { Primer } from '../parts/Primer.tsx';
+import { Quantity } from '../parts/Quantity.tsx';
 import { QuantityBox } from '../parts/QuantityBox.tsx';
 import { findWarnings } from '../parts/cardWarnings.ts';
 import { Warnings } from '../parts/Warnings.tsx';
@@ -570,9 +571,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                 {editing ? (
                     quantityBox(group, card)
                 ) : (
-                    <span className='quantity'>
-                        {group.id === CANDIDATES ? '' : card.quantity}
-                    </span>
+                    <Quantity quantity={card.quantity} section={group.cards} />
                 )}
                 <button
                     className='card-name'

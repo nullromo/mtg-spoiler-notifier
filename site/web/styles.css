@@ -1377,10 +1377,6 @@ nav .nav-end {
     border-bottom-color: #5c4a12;
 }
 
-.group.candidates .quantity:empty {
-    display: none;
-}
-
 .group.candidates .group-empty,
 .group.candidates .group-head > span {
     color: #5c4a12;
@@ -1445,7 +1441,7 @@ nav .nav-end {
 .rows li {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     min-height: 34px;
     border-bottom: 1px solid #e6e8ee;
 }
@@ -1471,10 +1467,15 @@ nav .nav-end {
 /* the picture is taller than the text without making the row any taller */
 .miniature {
     flex: none;
-    width: 18px;
+    width: 31px;
     height: 25px;
     margin: -4px 0;
-    border-radius: 2px;
+    border-radius: 3px;
+    object-fit: cover;
+}
+
+img.miniature {
+    background: rgb(22 24 29 / 8%);
 }
 
 /* something about a card that its owner may have missed */
