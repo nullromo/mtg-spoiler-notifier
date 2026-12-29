@@ -42,6 +42,9 @@ const SORTS = {
     color: (a: DeckSummary, b: DeckSummary) => {
         return colorKey(a).localeCompare(colorKey(b));
     },
+    created: (a: DeckSummary, b: DeckSummary) => {
+        return a.createdAt.localeCompare(b.createdAt);
+    },
     name: byName,
     updated: (a: DeckSummary, b: DeckSummary) => {
         return a.savedAt.localeCompare(b.savedAt);
@@ -53,13 +56,14 @@ export const SORT_NAMES: Array<[Sort, string]> = [
     ['name', 'Name'],
     ['color', 'Color'],
     ['updated', 'Last updated'],
+    ['created', 'Created'],
 ];
 
 // Each way of sorting starts in the direction that is the most useful for it:
-// the most candidates and the latest update, but names from A to Z
+// the most candidates and the latest dates, but names from A to Z
 export const startSort = (sort: Sort) => {
     return {
-        descending: sort === 'candidates' || sort === 'updated',
+        descending: ['candidates', 'created', 'updated'].includes(sort),
         sort,
     };
 };

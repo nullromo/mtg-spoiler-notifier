@@ -72,6 +72,7 @@ export type DeckSummary = {
     colors: Color[];
     commander: string | null;
     commanderImage: string | null;
+    createdAt: string;
     filedAt: string | null;
     id: string;
     name: string;

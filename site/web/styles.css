@@ -177,6 +177,22 @@ input[type='checkbox'] {
     color: #8c1d18;
 }
 
+/* for things that are seldom needed */
+.quiet {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 8px;
+    color: var(--muted);
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.quiet:hover {
+    color: var(--ink);
+    text-decoration: underline;
+}
+
 /* a picture that is a button */
 .icon-button {
     display: inline-flex;
@@ -1057,6 +1073,12 @@ nav .nav-end {
     color: var(--muted);
 }
 
+.deck-date {
+    display: flex;
+    flex-direction: column;
+    font-size: 15px;
+}
+
 .waiting {
     display: inline-block;
     padding: 5px 12px;
@@ -1164,8 +1186,17 @@ nav .nav-end {
     gap: 10px;
 }
 
-.deck-tools {
+.deck-extras {
+    display: flex;
     margin-left: auto;
+}
+
+.deck-title + .deck-tools {
+    margin-left: auto;
+}
+
+.sides {
+    display: none;
 }
 
 .card-size {
@@ -1949,12 +1980,6 @@ img.miniature {
     font-size: 24px;
 }
 
-@media (pointer: coarse) {
-    .deck-head {
-        top: 0;
-    }
-}
-
 /* a mouse does not need buttons and rows as large as a finger does */
 @media not (pointer: coarse) {
     .deck-tools .outline,
@@ -1962,6 +1987,10 @@ img.miniature {
     .deck-tools .primary {
         min-height: 36px;
         padding: 0 14px;
+    }
+
+    .deck-extras .quiet {
+        min-height: 36px;
     }
 
     .views button {
@@ -1998,15 +2027,37 @@ img.miniature {
     }
 }
 
+/* There is no room for the deck and its candidates beside each other, so tabs
+   switch between them */
 @media (max-width: 960px) {
-    /* the candidates are for looking at first, so they go above the deck */
-    .deck-body {
-        flex-direction: column-reverse;
-        align-items: stretch;
+    .sides {
+        display: flex;
+        margin-bottom: 12px;
+        border-bottom: 1px solid var(--panel-line);
+        background: var(--page);
+    }
+
+    .sides button {
+        flex: 1 1 auto;
+        min-height: 44px;
+        padding: 0 8px;
+        color: var(--muted);
+        font-weight: 500;
+    }
+
+    .sides button[aria-pressed='true'] {
+        box-shadow: inset 0 -3px 0 var(--accent);
+        color: var(--ink);
+        font-weight: 700;
+    }
+
+    .deck-body[data-side='deck'] > .side,
+    .deck-body[data-side='ideas'] > .groups {
+        display: none;
     }
 
     .side {
-        flex: none;
+        flex: 1;
     }
 }
 
@@ -2071,13 +2122,67 @@ img.miniature {
     }
 
     .deck-head {
-        position: static;
-        padding-bottom: 16px;
+        position: relative;
+        top: 0;
+        padding-bottom: 8px;
     }
 
-    .deck-tools {
+    /* the way back is above the name of the deck, with the rest of the line for
+       the things that are seldom needed */
+    .back {
+        flex: 1 0 100%;
+        line-height: 40px;
+    }
+
+    .deck-extras {
+        position: absolute;
+        top: 8px;
+        right: -8px;
+    }
+
+    .deck-extras .quiet {
+        min-height: 40px;
+    }
+
+    .deck-head > .deck-tools {
+        flex: 1 0 100%;
         flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
         margin-left: 0;
+    }
+
+    .views button {
+        padding: 0 11px;
+    }
+
+    /* what was found is as wide as the page, because names need the room */
+    .add-card {
+        position: relative;
+    }
+
+    .add-card .card-search {
+        position: static;
+    }
+
+    .deck-head .card-search ul {
+        top: calc(100% + 4px);
+    }
+
+    .deck-tools .cancel,
+    .deck-tools .primary {
+        padding: 0 14px;
+    }
+
+    /* they stay in view, because lists of cards are long */
+    .sides {
+        position: sticky;
+        top: var(--menu);
+        z-index: 1;
+    }
+
+    .deck-body {
+        scroll-margin-top: calc(var(--menu) + 57px);
     }
 
     .group.candidates,
@@ -2098,5 +2203,17 @@ img.miniature {
 
     .versions {
         max-width: none;
+    }
+}
+
+/* On touch screens, only the part below the menu scrolls */
+@media (pointer: coarse) {
+    .deck-head,
+    .sides {
+        top: 0;
+    }
+
+    .deck-body {
+        scroll-margin-top: 57px;
     }
 }

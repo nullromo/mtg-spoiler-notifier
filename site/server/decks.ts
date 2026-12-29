@@ -511,6 +511,7 @@ export const listDecks = async (
             'card_names',
             'colors',
             'commanders',
+            'created_at',
             'id',
             'name',
             'outside',
@@ -550,6 +551,7 @@ export const listDecks = async (
                     commander === null
                         ? null
                         : (commanders[commander]?.front ?? null),
+                createdAt: deck.created_at.toISOString(),
                 filedAt: waiting.at(-1)?.filed_at.toISOString() ?? null,
                 id: deck.id,
                 name: deck.name,

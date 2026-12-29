@@ -18,6 +18,7 @@ const deck = (name: string, overrides: Partial<DeckSummary>): DeckSummary => {
         colors: [],
         commander: null,
         commanderImage: null,
+        createdAt: '2020-01-01T00:00:00.000Z',
         filedAt: null,
         id: name,
         name,
@@ -31,12 +32,17 @@ const decks = [
     deck('Krakens', {
         cards: ['Island'],
         colors: ['U', 'G'],
+        createdAt: '2018-01-01T00:00:00.000Z',
         savedAt: '2026-01-03T00:00:00.000Z',
     }),
-    deck('Artifacts', { savedAt: '2026-01-02T00:00:00.000Z' }),
+    deck('Artifacts', {
+        createdAt: '2021-01-01T00:00:00.000Z',
+        savedAt: '2026-01-02T00:00:00.000Z',
+    }),
     deck('Burn', { candidates: ['Shock', 'Shark'], colors: ['R'] }),
     deck('Birds', {
         colors: ['W', 'U'],
+        createdAt: '2019-01-01T00:00:00.000Z',
         outside: [{ cards: ['Island'], name: 'Maybeboard' }],
         savedAt: '2026-01-04T00:00:00.000Z',
     }),
@@ -53,6 +59,7 @@ describe('looking at a list of decks', () => {
         const orders: Array<[Sort, string[]]> = [
             ['name', ['Artifacts', 'Birds', 'Burn', 'Krakens']],
             ['updated', ['Burn', 'Artifacts', 'Krakens', 'Birds']],
+            ['created', ['Krakens', 'Birds', 'Burn', 'Artifacts']],
             // fewer colors first, and then in the usual order of the colors
             ['color', ['Artifacts', 'Burn', 'Birds', 'Krakens']],
         ];
@@ -81,6 +88,7 @@ describe('looking at a list of decks', () => {
         assert.deepEqual(names(startSort('candidates')), names({}));
         assert.equal(names(startSort('candidates'))[0], 'Burn');
         assert.equal(names(startSort('updated'))[0], 'Birds');
+        assert.equal(names(startSort('created'))[0], 'Artifacts');
         assert.equal(names(startSort('name'))[0], 'Artifacts');
         assert.equal(names(startSort('color'))[0], 'Artifacts');
     });

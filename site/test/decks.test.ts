@@ -397,6 +397,26 @@ describe('decks', async () => {
         assert.deepEqual(deck?.cards, ['Arixmethes', 'Island']);
     });
 
+    test('a list of decks says when each was created and last saved', async () => {
+        const started = new Date().toISOString();
+        const id = await create();
+        const find = async () => {
+            const decks = await person.ok<DeckSummary[]>('GET', '/api/decks');
+            const deck = decks.find((candidate) => {
+                return candidate.id === id;
+            });
+            assert.ok(deck);
+            return deck;
+        };
+        const before = await find();
+        assert.ok(before.createdAt >= started);
+        assert.equal(before.savedAt, before.createdAt);
+        assert.equal((await save(id, 1, { name: 'Later' })).status, 200);
+        const after = await find();
+        assert.equal(after.createdAt, before.createdAt);
+        assert.ok(after.savedAt > before.savedAt);
+    });
+
     test('sections that are not in the deck are kept apart from it', async () => {
         const id = await create(
             {

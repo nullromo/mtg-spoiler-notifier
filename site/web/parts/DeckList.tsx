@@ -144,7 +144,10 @@ export const DeckList = ({
                                 </span>
                             </span>
                             <span className='deck-date muted'>
-                                Updated {formatDate(deck.savedAt)}
+                                <span>Updated {formatDate(deck.savedAt)}</span>
+                                <span>
+                                    Created {formatDate(deck.createdAt)}
+                                </span>
                             </span>
                         </li>
                     );

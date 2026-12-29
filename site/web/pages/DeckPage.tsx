@@ -64,6 +64,9 @@ const VIEWS: Array<{ id: View; name: string }> = [
     { id: 'primer', name: 'Primer' },
 ];
 
+// Narrow screens show one of these at a time
+type Side = 'deck' | 'ideas';
+
 type Group = {
     cards: DeckCard[];
     empty: string;
@@ -214,6 +217,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         return deck.mine ? findDraft(deck.id, deck.content) : null;
     });
     const [view, setView] = useState<View>('list');
+    const [side, setSide] = useState<Side>('deck');
     const [cardSize, setCardSize] = useState(findCardSize);
     const [zoomed, setZoomed] = useState<Card | null>(null);
     const [chosenTarget, setTarget] = useState(CANDIDATES);
@@ -222,6 +226,8 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     // the version on the server, when it is newer than the one being edited
     const [newer, setNewer] = useState<number | null>(null);
     const [copied, setCopied] = useState(false);
+    const sides = useRef<HTMLDivElement>(null);
+    const body = useRef<HTMLDivElement>(null);
     // which one of the small windows is open
     const [popover, setPopover] = useState<string | null>(null);
 
@@ -730,6 +736,26 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
             </div>
         );
     };
+    const sideButton = (id: Side, name: string, count: number) => {
+        return (
+            <button
+                aria-pressed={side === id}
+                onClick={() => {
+                    setSide(id);
+                    // each side is read from its start
+                    const covered =
+                        (sides.current?.getBoundingClientRect().bottom ?? 0) -
+                        (body.current?.getBoundingClientRect().top ?? 0);
+                    if (covered > 0) {
+                        body.current?.scrollIntoView();
+                    }
+                }}
+                type='button'
+            >
+                {name} <span>{count}</span>
+            </button>
+        );
+    };
     const groupSections = (
         <>
             {flow(
@@ -843,6 +869,27 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                         )}
                     </div>
                 </div>
+                {!editing && (
+                    <div className='deck-extras'>
+                        <button
+                            className='quiet'
+                            onClick={() => {
+                                void exportText();
+                            }}
+                            type='button'
+                        >
+                            {copied ? 'Copied' : 'Export text'}
+                        </button>
+                        {deck.mine && (
+                            <Link
+                                className='quiet'
+                                to={`/decks/${deck.id}/history`}
+                            >
+                                History
+                            </Link>
+                        )}
+                    </div>
+                )}
                 <div className='deck-tools'>
                     {view === 'images' && (
                         <label className='card-size'>
@@ -904,36 +951,19 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                             </button>
                         </div>
                     ) : (
-                        <div className='deck-buttons'>
-                            <button
-                                className='outline'
-                                onClick={() => {
-                                    void exportText();
-                                }}
-                                type='button'
-                            >
-                                {copied ? 'Copied' : 'Export text'}
-                            </button>
-                            {deck.mine && (
-                                <>
-                                    <Link
-                                        className='outline'
-                                        to={`/decks/${deck.id}/history`}
-                                    >
-                                        History
-                                    </Link>
-                                    <button
-                                        className='primary'
-                                        onClick={() => {
-                                            setDraft(startDraft(deck));
-                                        }}
-                                        type='button'
-                                    >
-                                        Edit
-                                    </button>
-                                </>
-                            )}
-                        </div>
+                        deck.mine && (
+                            <div className='deck-buttons'>
+                                <button
+                                    className='primary'
+                                    onClick={() => {
+                                        setDraft(startDraft(deck));
+                                    }}
+                                    type='button'
+                                >
+                                    Edit
+                                </button>
+                            </div>
+                        )
                     )}
                 </div>
                 {error !== null && (
@@ -1020,24 +1050,41 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                     </div>
                 </div>
             ) : (
-                <div
-                    className='deck-body'
-                    style={
-                        {
-                            '--card-size': `${cardWidth(cardSize)}px`,
-                        } as CSSProperties
-                    }
-                >
-                    <div className='groups pane'>{groupSections}</div>
-                    <div className='side pane'>
-                        {notes}
-                        {groups
-                            .filter((group) => {
-                                return group.id === CANDIDATES;
-                            })
-                            .map(groupSection)}
+                <>
+                    <div
+                        aria-label='Part of the deck to show'
+                        className='sides'
+                        ref={sides}
+                        role='group'
+                    >
+                        {sideButton('deck', 'Deck', deckSize(content))}
+                        {sideButton(
+                            'ideas',
+                            'Notes and candidates',
+                            candidates.length,
+                        )}
                     </div>
-                </div>
+                    <div
+                        className='deck-body'
+                        data-side={side}
+                        ref={body}
+                        style={
+                            {
+                                '--card-size': `${cardWidth(cardSize)}px`,
+                            } as CSSProperties
+                        }
+                    >
+                        <div className='groups pane'>{groupSections}</div>
+                        <div className='side pane'>
+                            {notes}
+                            {groups
+                                .filter((group) => {
+                                    return group.id === CANDIDATES;
+                                })
+                                .map(groupSection)}
+                        </div>
+                    </div>
+                </>
             )}
             {lifted !== null && (
                 <div
