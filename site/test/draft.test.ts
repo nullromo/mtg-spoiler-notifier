@@ -9,6 +9,7 @@ import {
     addSection,
     candidateChanges,
     findDraft,
+    isChanged,
     keepDraft,
     moveCard,
     moveSection,
@@ -90,6 +91,35 @@ describe('editing a deck', () => {
             candidatesAdded: [],
             candidatesRemoved: [],
         });
+    });
+
+    test('only a draft that differs from the deck is changed', () => {
+        const draft = startDraft(deck);
+        assert.equal(isChanged(draft, deck), false);
+        const forest = { name: 'Forest', quantity: 8 };
+        const moved = moveCard(draft, forest, 's1', 's2');
+        assert.equal(isChanged(moved, deck), true);
+        // a card that comes back goes first, which is not where it was
+        const back = moveCard(moved, forest, 's2', 's1');
+        assert.equal(isChanged(back, deck), false);
+        assert.equal(
+            isChanged(setQuantity(draft, 's1', 'Island', 8), deck),
+            true,
+        );
+        assert.equal(isChanged(addSection(draft, false), deck), true);
+        assert.equal(
+            isChanged(addCards(draft, CANDIDATES, [card('Negate')]), deck),
+            true,
+        );
+        assert.equal(
+            isChanged(addCards(draft, CANDIDATES, [card('Shark')]), deck),
+            false,
+        );
+        const named = {
+            ...draft,
+            content: { ...draft.content, name: 'Other' },
+        };
+        assert.equal(isChanged(named, deck), true);
     });
 
     test('moving a card keeps its quantity, and joins the same card', () => {

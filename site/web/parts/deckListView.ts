@@ -52,11 +52,11 @@ const SORTS = {
 };
 
 export const SORT_NAMES: Array<[Sort, string]> = [
-    ['candidates', 'Candidates'],
-    ['name', 'Name'],
-    ['color', 'Color'],
     ['updated', 'Last updated'],
     ['created', 'Created'],
+    ['name', 'Name'],
+    ['color', 'Color'],
+    ['candidates', 'Candidates'],
 ];
 
 // Each way of sorting starts in the direction that is the most useful for it:
@@ -71,7 +71,7 @@ export const startSort = (sort: Sort) => {
 export const START: DeckListView = {
     colors: [],
     query: '',
-    ...startSort('candidates'),
+    ...startSort('updated'),
 };
 
 // Turns one choice on or off. No deck is colorless and also has a color, so

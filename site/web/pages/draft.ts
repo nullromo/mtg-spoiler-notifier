@@ -8,8 +8,8 @@ import type {
 import { findFormat } from '../../shared/formats.ts';
 import { sorted } from '../parts/deckOrder.ts';
 
-// A deck that is being edited. It is also kept in the browser, so closing the
-// page or losing the connection does not lose the changes
+// A deck that is being edited. If it has changes, it is also kept in the browser,
+// so closing the page or losing the connection does not lose them
 export type Draft = {
     candidates: string[];
     // the cards added while editing, which the saved deck knows nothing about
@@ -42,6 +42,21 @@ export const candidateChanges = (draft: Draft) => {
             return !draft.candidates.includes(name);
         }),
     };
+};
+
+// The order of the cards in a section is not a change, because decks are sorted
+// when they are shown
+export const isChanged = (
+    draft: Draft,
+    deck: Pick<Deck, 'cards' | 'content'>,
+) => {
+    const { candidatesAdded, candidatesRemoved } = candidateChanges(draft);
+    const cards = { ...deck.cards, ...draft.cards };
+    return (
+        candidatesAdded.length + candidatesRemoved.length > 0 ||
+        JSON.stringify(sorted(draft.content, cards)) !==
+            JSON.stringify(sorted(deck.content, cards))
+    );
 };
 
 // New cards go first, where they are easy to see

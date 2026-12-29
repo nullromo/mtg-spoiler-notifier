@@ -5,7 +5,7 @@ import type {
     ReactNode,
 } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { deckChanges, deckNames, deckSize } from '../../shared/decks.ts';
 import { FORMATS } from '../../shared/formats.ts';
 import { formatDeckText } from '../../shared/deckText.ts';
@@ -49,6 +49,7 @@ import {
     addSection,
     candidateChanges,
     findDraft,
+    isChanged,
     keepDraft,
     moveCard,
     moveSection,
@@ -175,6 +176,10 @@ const GroupChoices = ({
     );
 };
 
+const confirmDiscard = () => {
+    return window.confirm('Discard your changes?');
+};
+
 const plural = (count: number) => {
     return count === 1 ? '1 card' : `${count} cards`;
 };
@@ -214,7 +219,8 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     const navigate = useNavigate();
     const session = useSession();
     const [draft, setDraft] = useState<Draft | null>(() => {
-        return deck.mine ? findDraft(deck.id, deck.content) : null;
+        const found = deck.mine ? findDraft(deck.id, deck.content) : null;
+        return found !== null && isChanged(found, deck) ? found : null;
     });
     const [view, setView] = useState<View>('list');
     const [side, setSide] = useState<Side>('deck');
@@ -231,11 +237,12 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     // which one of the small windows is open
     const [popover, setPopover] = useState<string | null>(null);
 
+    const changed = draft !== null && isChanged(draft, deck);
     useEffect(() => {
         if (deck.mine) {
-            keepDraft(deck.id, draft);
+            keepDraft(deck.id, changed ? draft : null);
         }
-    }, [deck.id, deck.mine, draft]);
+    }, [changed, deck.id, deck.mine, draft]);
 
     useEffect(() => {
         know({ ...deck.cards, ...draft?.cards });
@@ -296,6 +303,23 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         setNewer(null);
     };
 
+    // going to another page ends the editing
+    const leaving = useBlocker(({ currentLocation, nextLocation }) => {
+        return changed && currentLocation.pathname !== nextLocation.pathname;
+    });
+    useEffect(() => {
+        if (leaving.state !== 'blocked') {
+            return;
+        }
+        if (confirmDiscard()) {
+            keepDraft(deck.id, null);
+            // after the browser has undone its step back, if that was the way out
+            setTimeout(leaving.proceed, 0);
+        } else {
+            leaving.reset();
+        }
+    }, [deck.id, leaving]);
+
     const save = async (version: number) => {
         if (draft === null) {
             return;
@@ -325,15 +349,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     };
 
     const cancel = () => {
-        const { candidatesAdded, candidatesRemoved } =
-            draft === null
-                ? { candidatesAdded: [], candidatesRemoved: [] }
-                : candidateChanges(draft);
-        const changed =
-            candidatesAdded.length + candidatesRemoved.length > 0 ||
-            JSON.stringify(sorted(content, cards)) !==
-                JSON.stringify(sorted(deck.content, cards));
-        if (!changed || window.confirm('Discard your changes?')) {
+        if (!changed || confirmDiscard()) {
             stopEditing();
             void load.reload();
         }
@@ -349,7 +365,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
         }
         try {
             await api('DELETE', `/decks/${deck.id}`);
-            keepDraft(deck.id, null);
+            stopEditing();
             await session.refresh();
             await navigate('/decks');
         } catch (caught) {

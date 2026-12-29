@@ -84,8 +84,11 @@ describe('looking at a list of decks', () => {
         ]);
     });
 
+    test('a list starts with the deck that was updated last', () => {
+        assert.deepEqual(names({}), ['Birds', 'Krakens', 'Artifacts', 'Burn']);
+    });
+
     test('each way of sorting starts in its most useful direction', () => {
-        assert.deepEqual(names(startSort('candidates')), names({}));
         assert.equal(names(startSort('candidates'))[0], 'Burn');
         assert.equal(names(startSort('updated'))[0], 'Birds');
         assert.equal(names(startSort('created'))[0], 'Artifacts');
