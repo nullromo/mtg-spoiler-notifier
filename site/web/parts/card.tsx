@@ -70,8 +70,8 @@ export const Thumb = ({ picture }: { picture: Picture | undefined }) => {
     );
 };
 
-// The art of the cards that stand for a deck. All decks get the same space, and
-// the cards of one deck share it
+// The art of the cards that stand for a deck, side by side. All of them are the
+// same size. The space of one is kept when there are none
 export const DeckArt = ({ pictures }: { pictures: Picture[] }) => {
     return (
         <span className='deck-art'>

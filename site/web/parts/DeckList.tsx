@@ -111,14 +111,16 @@ export const DeckList = ({
                     const waiting = deck.candidates.length;
                     return (
                         <li key={deck.id}>
-                            <DeckArt pictures={deck.pictures} />
-                            <Link
-                                className='deck-name'
-                                onClick={keep}
-                                to={`/decks/${deck.id}`}
-                            >
-                                {deck.name}
-                            </Link>
+                            <div className='deck-lead'>
+                                <DeckArt pictures={deck.pictures} />
+                                <Link
+                                    className='deck-name'
+                                    onClick={keep}
+                                    to={`/decks/${deck.id}`}
+                                >
+                                    {deck.name}
+                                </Link>
+                            </div>
                             <Identity colors={deck.colors} />
                             <span className='deck-count'>
                                 <span className={waiting > 0 ? 'waiting' : ''}>
