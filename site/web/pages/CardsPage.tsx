@@ -1,19 +1,39 @@
 import { useEffect, useState } from 'react';
-import type { Card, DeckSummary } from '../../shared/types.ts';
+import type {
+    Card,
+    DeckSummary,
+    InboxCard,
+    Session,
+} from '../../shared/types.ts';
 import { api } from '../api.ts';
-import { useAction, useLoad, useTitle } from '../hooks.ts';
+import {
+    useAction,
+    useLoad,
+    useReturn,
+    useSession,
+    useTitle,
+} from '../hooks.ts';
 import { CardImage } from '../parts/card.tsx';
 import { DeckPicker } from '../parts/DeckPicker.tsx';
 import { ErrorText, Toast } from '../parts/feedback.tsx';
 
 export const CardsPage = () => {
     useTitle('Cards');
+    const session = useSession();
     const [query, setQuery] = useState('');
     const [wanted, setWanted] = useState('');
     const [card, setCard] = useState<Card | null>(null);
     const [filed, setFiled] = useState<string | null>(null);
     const decks = useLoad<DeckSummary[]>('/decks');
     const filing = useAction();
+    const inbox = useLoad<InboxCard[]>('/boxes/inbox');
+    const adding = useAction();
+    useReturn(inbox.reload);
+    const waiting = new Set(
+        inbox.data?.map(({ name }) => {
+            return name;
+        }),
+    );
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -42,7 +62,7 @@ export const CardsPage = () => {
                 value={query}
             />
             {filed !== null && <Toast text={filed} />}
-            <ErrorText>{found.error}</ErrorText>
+            <ErrorText>{found.error ?? adding.error}</ErrorText>
             {found.data?.length === 0 && (
                 <p className='muted'>No cards found.</p>
             )}
@@ -60,6 +80,27 @@ export const CardsPage = () => {
                                 type='button'
                             >
                                 Choose decks
+                            </button>
+                            <button
+                                className='outline'
+                                disabled={waiting.has(result.name)}
+                                onClick={() => {
+                                    void adding.run(async () => {
+                                        session.set(
+                                            await api<Session>(
+                                                'POST',
+                                                '/reviews/add',
+                                                { name: result.name },
+                                            ),
+                                        );
+                                        await inbox.reload();
+                                    });
+                                }}
+                                type='button'
+                            >
+                                {waiting.has(result.name)
+                                    ? 'In the inbox'
+                                    : 'Add to inbox'}
                             </button>
                         </div>
                     );

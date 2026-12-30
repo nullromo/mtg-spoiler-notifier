@@ -42,6 +42,7 @@ import {
 } from './http.ts';
 import type { SendMail } from './mail.ts';
 import {
+    addToInbox,
     countAll,
     dismissCards,
     fileCards,
@@ -383,6 +384,12 @@ export const createApp = ({
         const user = await requireUser(request);
         const body = readBody(z.object({ names }), request);
         await moveToInbox(database, user, body.names);
+        response.json(await session(user));
+    });
+    api.post('/reviews/add', async (request, response) => {
+        const user = await requireUser(request);
+        const body = readBody(z.object({ name: z.string().min(1) }), request);
+        await addToInbox(database, user, body.name);
         response.json(await session(user));
     });
     api.post('/reviews/file', async (request, response) => {

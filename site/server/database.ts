@@ -11,7 +11,8 @@ import type { Color, DeckContent, Section } from '../shared/types.ts';
 
 export type Tables = {
     // every card the notifier has delivered, once each. An account's inbox is
-    // these minus its reviews, so a delivery is stored in exactly one place
+    // these and the cards it has added, minus its reviews, so a delivery is
+    // stored in exactly one place
     arrivals: {
         arrived_at: Generated<Date>;
         card_name: string;
@@ -67,8 +68,12 @@ export type Tables = {
         token_hash: string;
     };
     reviews: {
+        // when the user put the card in the inbox to look at it later, which
+        // can be any card. Null for cards that are only there because they
+        // arrived
+        added_at: Date | null;
         card_name: string;
-        // moved from spam to the inbox
+        // to be shown in the inbox even if it is a kind of card that is spam
         moved: Generated<boolean>;
         // null while the card is still waiting for a review
         outcome: 'dismissed' | 'filed' | null;
@@ -427,6 +432,16 @@ const migrations = {
                 `,
                 )
                 .execute(database);
+        },
+    },
+    '0013-added-to-the-inbox': {
+        up: async (database: Kysely<unknown>) => {
+            await sql`
+                alter table reviews
+                    add column added_at timestamptz,
+                    drop constraint reviews_card_name_fkey,
+                    add foreign key (card_name) references cards
+            `.execute(database);
         },
     },
 };

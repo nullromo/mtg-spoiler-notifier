@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
+import { sql } from 'kysely';
 import type {
     Deck,
     Dismissed,
@@ -8,6 +9,7 @@ import type {
     InboxCard,
     Session,
 } from '../shared/types.ts';
+import { MOST_ADDED } from '../server/limits.ts';
 import type { Visitor } from './support.ts';
 import { content, startSite } from './support.ts';
 
@@ -249,5 +251,128 @@ describe('reviewing', async () => {
             names: ['Alpha'],
         });
         assert.equal(answer.status, 401);
+    });
+});
+
+describe('adding cards to the inbox', async () => {
+    const site = await startSite();
+    const person = await site.signUp('ana');
+    await site.addCards('Old', 'Older');
+    await site.deliver('Alpha');
+    await site.deliver('Beta');
+    await site.deliver('"Gamma"');
+
+    const add = async (name: string) => {
+        const { counts } = await person.ok<Session>(
+            'POST',
+            '/api/reviews/add',
+            { name },
+        );
+        return counts;
+    };
+
+    test('a card that was dismissed comes back after the others', async () => {
+        await dismiss(person, ['Alpha']);
+        assert.deepEqual(await add('Alpha'), { decks: 0, inbox: 2, spam: 1 });
+        assert.deepEqual(await box(person), ['Beta', 'Alpha']);
+    });
+
+    test('a card that is in the inbox stays where it is', async () => {
+        await add('Beta');
+        assert.deepEqual(await box(person), ['Beta', 'Alpha']);
+        await add('Alpha');
+        assert.deepEqual(await box(person), ['Beta', 'Alpha']);
+    });
+
+    test('a card that never arrived can be added and reviewed', async () => {
+        await add('Old');
+        await add('Older');
+        const all = ['Beta', 'Alpha', 'Old', 'Older'];
+        assert.deepEqual(await box(person), all);
+        await dismiss(person, ['Old']);
+        assert.deepEqual(await box(person), ['Beta', 'Alpha', 'Older']);
+        await undo(person, 'dismiss', ['Old']);
+        assert.deepEqual(await box(person), all);
+        const id = await newDeck(person, 'Deck');
+        const { deckIDs } = await file(person, 'Old', [id]);
+        assert.deepEqual(await candidates(person, id), ['Old']);
+        await undo(person, 'file', ['Old'], deckIDs);
+        assert.deepEqual(await box(person), all);
+        await dismiss(person, ['Old', 'Older']);
+    });
+
+    test('a card that was filed comes back and stays in its decks', async () => {
+        const id = await newDeck(person, 'Filed');
+        await file(person, 'Alpha', [id]);
+        assert.deepEqual(await box(person), ['Beta']);
+        await add('Alpha');
+        assert.deepEqual(await box(person), ['Beta', 'Alpha']);
+        assert.deepEqual(await candidates(person, id), ['Alpha']);
+    });
+
+    test('spam that is added is in the inbox', async () => {
+        await add('"Gamma"');
+        assert.deepEqual(await box(person), ['Beta', 'Alpha', '"Gamma"']);
+        assert.deepEqual(await box(person, 'spam'), []);
+        // and it is not dismissed with the rest of the spam
+        const answer = await dismiss(person, ['"Gamma"'], 'spam');
+        assert.deepEqual(answer.dismissed, []);
+    });
+
+    test('it does not matter when the card arrived', async () => {
+        const late = await site.signUp('cat', '2999-01-01');
+        assert.deepEqual(await box(late), []);
+        await late.ok('POST', '/api/reviews/add', { name: 'Beta' });
+        assert.deepEqual(await box(late), ['Beta']);
+        // a card that is delivered after it was added is there once
+        await late.ok('POST', '/api/reviews/add', { name: 'Older' });
+        await site.deliver('Older');
+        assert.deepEqual(await box(late), ['Beta', 'Older']);
+    });
+
+    test('nobody else gets the card', async () => {
+        const other = await site.signUp('bob');
+        await add('Old');
+        assert.ok(!(await box(other)).includes('Old'));
+        const answer = await other.send('POST', '/api/reviews/dismiss', {
+            box: 'inbox',
+            names: ['Old'],
+        });
+        assert.equal(answer.status, 404);
+    });
+
+    test('only cards that exist can be added, by somebody signed in', async () => {
+        const wrong = { name: 'Nothing' };
+        assert.equal(
+            (await person.send('POST', '/api/reviews/add', wrong)).status,
+            404,
+        );
+        const visitor = site.visitor();
+        assert.equal(
+            (await visitor.send('POST', '/api/reviews/add', { name: 'Old' }))
+                .status,
+            401,
+        );
+    });
+
+    test('an inbox cannot be filled with every card', async () => {
+        const full = await site.signUp('dan', '2999-01-01');
+        const names = Array.from({ length: MOST_ADDED }, (_, index) => {
+            return `Card ${index}`;
+        });
+        await site.addCards(...names);
+        await sql`
+            insert into reviews (user_id, card_name, added_at, moved)
+            select users.id, cards.name, now(), true
+            from users, cards
+            where users.username = 'dan' and cards.name like 'Card %'
+        `.execute(site.database);
+        const send = async (name: string) => {
+            return full.send('POST', '/api/reviews/add', { name });
+        };
+        assert.equal((await send('Old')).status, 409);
+        assert.equal((await box(full)).length, MOST_ADDED);
+        await dismiss(full, ['Card 0']);
+        assert.equal((await send('Old')).status, 200);
     });
 });

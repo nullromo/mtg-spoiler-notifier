@@ -96,9 +96,10 @@ that happens to a card after that is the site's concern.
 _Avoid_: App, platform, service
 
 **Inbox**:
-One account's new cards that are still waiting for a review. It is not a record
-of deliveries: a card can be delivered to the site and already be gone from
-every inbox.
+One account's cards that are waiting for a review: the new ones, and any others
+that its owner has added to look at later, such as a card that was dismissed
+before. It is not a record of deliveries: a card can be delivered to the site and
+already be gone from every inbox.
 _Avoid_: Feed, queue, notifications
 
 **Spam**:

@@ -15,7 +15,7 @@ candidates, and edits the decks here too. The words are defined in
 - Once a day the server reads Scryfall's list of every card, for searching and
   for card details. Card names that leave the list are kept and marked, because
   decks and inboxes can still contain them. This list does not put anything in
-  an inbox.
+  an inbox by itself, but people can add any card in it to theirs.
 - Pictures come straight from Scryfall's image server. Each card has one picture
   for the whole site, from its oldest ordinary printing. A Universes Beyond
   printing is used only for cards that have no other.

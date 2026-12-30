@@ -11,6 +11,8 @@ export const MOST_CARDS = 1000;
 const MOST_CARDS_IN_ALL = 50000;
 const MOST_CANDIDATES = 30000;
 const MOST_DECKS = 300;
+// cards that wait in an inbox because its owner put them there
+export const MOST_ADDED = 5000;
 const MOST_HISTORY_BYTES = 100 * 1024 * 1024;
 
 // Called at the end of a transaction, which is undone if the account is over a

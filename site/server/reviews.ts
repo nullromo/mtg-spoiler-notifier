@@ -6,7 +6,7 @@ import type { ScryfallCard } from './cards.ts';
 import { catalogTime, saveCards, spamReason, toCard, toRow } from './cards.ts';
 import type { AnyDatabase, Database, Tables } from './database.ts';
 import { HTTPError } from './http.ts';
-import { checkLimits } from './limits.ts';
+import { MOST_ADDED, checkLimits } from './limits.ts';
 
 // Stores one card from the notifier. Delivering a card again changes nothing
 // for anybody who has already reviewed it
@@ -31,15 +31,27 @@ export const receiveDelivery = async (
 };
 
 const waiting = (database: AnyDatabase, user: UserRow) => {
-    return database
+    const names = database
         .selectFrom('arrivals')
-        .innerJoin('cards', 'cards.name', 'arrivals.card_name')
+        .select('card_name')
+        .where('arrived_at', '>=', user.inbox_start)
+        .union(
+            database
+                .selectFrom('reviews')
+                .select('card_name')
+                .where('user_id', '=', user.id)
+                .where('added_at', 'is not', null),
+        )
+        .as('names');
+    return database
+        .selectFrom(names)
+        .innerJoin('cards', 'cards.name', 'names.card_name')
+        .leftJoin('arrivals', 'arrivals.card_name', 'names.card_name')
         .leftJoin('reviews', (join) => {
             return join
-                .onRef('reviews.card_name', '=', 'arrivals.card_name')
+                .onRef('reviews.card_name', '=', 'names.card_name')
                 .on('reviews.user_id', '=', user.id);
         })
-        .where('arrivals.arrived_at', '>=', user.inbox_start)
         .where('reviews.outcome', 'is', null);
 };
 
@@ -55,7 +67,7 @@ export const listBox = async (
         .selectAll('cards')
         .select('arrivals.spam_reason')
         .where(inSpam, '=', box === 'spam')
-        .orderBy('arrivals.arrived_at')
+        .orderBy(sql`coalesce(reviews.added_at, arrivals.arrived_at)`)
         .orderBy('cards.name')
         .execute();
     return rows.map((row) => {
@@ -133,11 +145,24 @@ export const fileCards = async (
     return created;
 };
 
-const requireArrivals = async (database: AnyDatabase, names: string[]) => {
+// Every card that has arrived can be reviewed, and so can the ones that the
+// user has added
+const requireReviewable = async (
+    database: AnyDatabase,
+    user: UserRow,
+    names: string[],
+) => {
     const found = await database
         .selectFrom('arrivals')
         .select('card_name')
         .where('card_name', '=', sql<string>`any(${names})`)
+        .union(
+            database
+                .selectFrom('reviews')
+                .select('card_name')
+                .where('user_id', '=', user.id)
+                .where('card_name', '=', sql<string>`any(${names})`),
+        )
         .execute();
     if (found.length === 0 || found.length !== new Set(names).size) {
         throw new HTTPError(404, 'One of those cards is not in your inbox.');
@@ -159,7 +184,7 @@ export const dismissCards = async (
     box: Box,
     names: string[],
 ) => {
-    await requireArrivals(database, names);
+    await requireReviewable(database, user, names);
     const dismissed = await database
         .insertInto('reviews')
         .values(
@@ -199,7 +224,7 @@ export const moveToInbox = async (
     user: UserRow,
     names: string[],
 ) => {
-    await requireArrivals(database, names);
+    await requireReviewable(database, user, names);
     await database
         .insertInto('reviews')
         .values(
@@ -216,6 +241,60 @@ export const moveToInbox = async (
         .execute();
 };
 
+// Puts any card in the inbox, after the ones that are there. One that has been
+// reviewed comes back, and stays a candidate in the decks it was filed under
+export const addToInbox = async (
+    database: Database,
+    user: UserRow,
+    name: string,
+) => {
+    await database.transaction().execute(async (transaction) => {
+        const card = await transaction
+            .selectFrom('cards')
+            .select('name')
+            .where('name', '=', name)
+            .executeTakeFirst();
+        if (card === undefined) {
+            throw new HTTPError(404, 'That card does not exist.');
+        }
+        const there = await waiting(transaction, user)
+            .select('cards.name')
+            .where('cards.name', '=', name)
+            .where(inSpam, '=', false)
+            .executeTakeFirst();
+        if (there !== undefined) {
+            return;
+        }
+        const added = {
+            added_at: sql<Date>`clock_timestamp()`,
+            moved: true,
+            outcome: null,
+        };
+        await transaction
+            .insertInto('reviews')
+            .values({ ...added, card_name: name, user_id: user.id })
+            .onConflict((conflict) => {
+                return conflict
+                    .columns(['user_id', 'card_name'])
+                    .doUpdateSet(added);
+            })
+            .execute();
+        const { count } = await transaction
+            .selectFrom('reviews')
+            .select(sql<number>`count(*)::int`.as('count'))
+            .where('user_id', '=', user.id)
+            .where('added_at', 'is not', null)
+            .where('outcome', 'is', null)
+            .executeTakeFirstOrThrow();
+        if (count > MOST_ADDED) {
+            throw new HTTPError(
+                409,
+                `At most ${MOST_ADDED} cards can be added to an inbox. Review some of them first.`,
+            );
+        }
+    });
+};
+
 // Returns the decks where the card was not a candidate before
 export const fileFromInbox = async (
     database: Database,
@@ -223,7 +302,7 @@ export const fileFromInbox = async (
     name: string,
     deckIDs: string[],
 ) => {
-    await requireArrivals(database, [name]);
+    await requireReviewable(database, user, [name]);
     // the candidates and the review are stored together or not at all, so a
     // card cannot leave the inbox without reaching its decks
     return database.transaction().execute(async (transaction) => {
