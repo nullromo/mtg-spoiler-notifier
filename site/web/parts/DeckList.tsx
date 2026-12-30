@@ -9,7 +9,7 @@ import {
 import type { DeckSummary } from '../../shared/types.ts';
 import { formatDate } from '../hooks.ts';
 import { scrollTo, scrolledTo } from '../scrolling.ts';
-import { Thumb } from './card.tsx';
+import { DeckArt } from './card.tsx';
 import { ColorFilter, Identity } from './colors.tsx';
 import type { DeckListView, Sort } from './deckListView.ts';
 import {
@@ -111,7 +111,7 @@ export const DeckList = ({
                     const waiting = deck.candidates.length;
                     return (
                         <li key={deck.id}>
-                            <Thumb picture={deck.picture} size='art' />
+                            <DeckArt pictures={deck.pictures} />
                             <Link
                                 className='deck-name'
                                 onClick={keep}

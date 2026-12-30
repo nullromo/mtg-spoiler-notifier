@@ -21,7 +21,7 @@ const deck = (name: string, overrides: Partial<DeckSummary>): DeckSummary => {
         id: name,
         name,
         outside: [],
-        picture: null,
+        pictures: [],
         updatedAt: '2026-01-01T00:00:00.000Z',
         ...overrides,
     };

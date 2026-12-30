@@ -170,9 +170,10 @@ banned. The site does not stop anybody from putting any card in any deck.
 _Avoid_: Game type, legality
 
 **Preview image**:
-The picture of a card that stands for a deck in lists. A deck's owner can pick
-any card for it, in the deck or not, and until then it is the commander's. It has
-nothing to do with previews, which are new cards. The code calls it the picture.
+The picture of a card that stands for a deck in lists. A deck's owner can pick a
+few cards for this, in the deck or not, such as the commanders and a companion.
+Until then they are the commanders. They have nothing to do with previews, which
+are new cards. The code calls them the pictures.
 _Avoid_: Cover, avatar, icon
 
 **Warning**:

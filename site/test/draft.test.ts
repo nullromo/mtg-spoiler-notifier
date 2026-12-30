@@ -13,7 +13,7 @@ import {
     keepDraft,
     moveCard,
     moveSection,
-    setPicture,
+    setPictures,
     setQuantity,
     startDraft,
 } from '../web/pages/draft.ts';
@@ -120,11 +120,25 @@ describe('editing a deck', () => {
             content: { ...draft.content, name: 'Other' },
         };
         assert.equal(isChanged(named, deck), true);
-        const pictured = setPicture(draft, card('Ponder'));
-        assert.equal(pictured.content.picture, 'Ponder');
+        const pictured = setPictures(draft, [card('Ponder')]);
+        assert.deepEqual(pictured.content.pictures, ['Ponder']);
         assert.equal(pictured.cards.Ponder?.name, 'Ponder');
         assert.equal(isChanged(pictured, deck), true);
-        assert.equal(isChanged(setPicture(pictured, null), deck), false);
+        assert.equal(isChanged(setPictures(pictured, []), deck), false);
+    });
+
+    test('picking the picture of the commander is the same as none', () => {
+        const shark = { name: 'Shark', quantity: 1 };
+        const led = moveCard(startDraft(deck), shark, CANDIDATES, COMMANDER);
+        const both = setPictures(led, [card('Shark'), card('Ponder')]);
+        assert.deepEqual(both.content.pictures, ['Shark', 'Ponder']);
+        assert.deepEqual(
+            setPictures(both, [card('Shark')]).content.pictures,
+            [],
+        );
+        assert.deepEqual(setPictures(both, [card('Ponder')]).content.pictures, [
+            'Ponder',
+        ]);
     });
 
     test('moving a card keeps its quantity, and joins the same card', () => {
@@ -236,7 +250,7 @@ describe('editing a deck', () => {
                 key,
                 text
                     .replace('"format":null,', '')
-                    .replace('"picture":null,', '')
+                    .replace('"pictures":[],', '')
                     .replaceAll('"banned":[],', ''),
             );
         });
@@ -247,10 +261,20 @@ describe('editing a deck', () => {
         const found = findDraft('deck', {
             ...deck.content,
             format: 'modern',
-            picture: 'Shark',
+            pictures: ['Shark'],
         });
         assert.equal(found?.content.format, 'modern');
-        assert.equal(found.content.picture, 'Shark');
+        assert.deepEqual(found.content.pictures, ['Shark']);
+        // one from when a deck had one picture
+        stored.forEach((text, key) => {
+            stored.set(
+                key,
+                text.replace('"content":{', '$&"picture":"Ponder",'),
+            );
+        });
+        const single = findDraft('deck', deck.content)?.content;
+        assert.deepEqual(single?.pictures, ['Ponder']);
+        assert.ok(!('picture' in single));
         assert.deepEqual(found.cards, older.cards);
         stored.forEach((text, key) => {
             stored.set(key, text.replace('"content":{', '$&"format":"brawl",'));

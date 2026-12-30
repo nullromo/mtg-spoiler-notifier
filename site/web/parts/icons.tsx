@@ -45,6 +45,14 @@ export const DownIcon = () => {
     );
 };
 
+export const CloseIcon = () => {
+    return (
+        <Icon>
+            <path d='M4 4l8 8M12 4l-8 8' />
+        </Icon>
+    );
+};
+
 export const MenuIcon = () => {
     return (
         <Icon>

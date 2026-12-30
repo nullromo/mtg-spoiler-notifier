@@ -19,7 +19,7 @@ export const NewDeckPage = () => {
     const [name, setName] = useState('');
     const [colors, setColors] = useState<Color[]>([]);
     const [format, setFormat] = useState<Format | null>(null);
-    const [picture, setPicture] = useState<Card | null>(null);
+    const [pictures, setPictures] = useState<Card[]>([]);
     const [text, setText] = useState('');
     const [unmatched, setUnmatched] = useState<Unmatched[]>([]);
     const [fixes, setFixes] = useState<Record<string, string>>({});
@@ -62,7 +62,9 @@ export const NewDeckPage = () => {
                 format,
                 name,
                 notes: '',
-                picture: picture?.name ?? null,
+                pictures: pictures.map((card) => {
+                    return card.name;
+                }),
                 primer: '',
                 sections: withDefaultSections(filled).map((section, index) => {
                     return { ...section, id: `s${index + 1}` };
@@ -105,9 +107,9 @@ export const NewDeckPage = () => {
                 </div>
                 <FormatPicker format={format} onChange={setFormat} />
                 <PicturePicker
-                    commander={null}
-                    onChange={setPicture}
-                    picked={picture}
+                    commanders={[]}
+                    onChange={setPictures}
+                    picked={pictures}
                 />
                 {unmatched.length === 0 ? (
                     <label className='field'>

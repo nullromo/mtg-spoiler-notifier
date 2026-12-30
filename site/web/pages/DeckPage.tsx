@@ -55,7 +55,7 @@ import {
     keepDraft,
     moveCard,
     moveSection,
-    setPicture,
+    setPictures,
     setQuantity,
     startDraft,
 } from './draft.ts';
@@ -254,6 +254,11 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
     const editing = draft !== null;
     const cards = { ...deck.cards, ...draft?.cards };
     const content = draft?.content ?? sorted(deck.content, cards);
+    const cardsCalled = (names: string[]) => {
+        return names.flatMap((name) => {
+            return cards[name] ?? [];
+        });
+    };
     const candidates = draft?.candidates ?? deck.candidates;
     const groups = groupsToShow(content, candidates);
     const changes = deckChanges(deck.content, content);
@@ -859,19 +864,17 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                                     }}
                                 />
                                 <PicturePicker
-                                    commander={
-                                        cards[
-                                            content.commander[0]?.name ?? ''
-                                        ] ?? null
-                                    }
-                                    onChange={(card) => {
+                                    commanders={cardsCalled(
+                                        content.commander.map((card) => {
+                                            return card.name;
+                                        }),
+                                    )}
+                                    onChange={(picked) => {
                                         change((current) => {
-                                            return setPicture(current, card);
+                                            return setPictures(current, picked);
                                         });
                                     }}
-                                    picked={
-                                        cards[content.picture ?? ''] ?? null
-                                    }
+                                    picked={cardsCalled(content.pictures)}
                                 />
                                 <hr />
                                 <button

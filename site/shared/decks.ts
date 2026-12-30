@@ -1,4 +1,10 @@
-import type { Color, DeckContent, DeckSummary, Section } from './types.ts';
+import type {
+    Card,
+    Color,
+    DeckContent,
+    DeckSummary,
+    Section,
+} from './types.ts';
 
 // a deck without any colors is colorless
 export const fits = (cardColors: Color[], deckColors: Color[]) => {
@@ -82,6 +88,42 @@ export const deckChanges = (before: DeckContent, after: DeckContent) => {
         cut += Math.max(-change, 0);
     });
     return { added, cut };
+};
+
+// Puts names of cards in the order that decks are read in: the cheapest first, and
+// by name among cards that cost the same. Cards that nothing is known about go
+// last
+export const readingOrder = (cards: Record<string, Card>) => {
+    const manaValue = (name: string) => {
+        return cards[name]?.manaValue ?? Number.MAX_SAFE_INTEGER;
+    };
+    return (a: string, b: string) => {
+        return manaValue(a) - manaValue(b) || a.localeCompare(b);
+    };
+};
+
+// Enough for two commanders and a companion
+export const MOST_PICTURES = 3;
+
+// The cards whose pictures stand for a deck, which are its commanders until its
+// owner picks some
+export const picturedCards = (commanders: string[], picked: string[]) => {
+    return picked.length > 0 ? picked : commanders.slice(0, MOST_PICTURES);
+};
+
+// Pages and drafts that have been open for a long time have one picture or null
+// instead of a list, or do not know about pictures at all
+export const readPictures = ({
+    picture,
+    pictures,
+}: {
+    picture?: string | null | undefined;
+    pictures?: string[] | undefined;
+}) => {
+    if (pictures !== undefined || picture === undefined) {
+        return pictures;
+    }
+    return picture === null ? [] : [picture];
 };
 
 // where a deck has a card already, in words

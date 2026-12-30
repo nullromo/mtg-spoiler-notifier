@@ -5,6 +5,7 @@ import type {
     DeckContent,
     Section,
 } from '../../shared/types.ts';
+import { picturedCards, readPictures } from '../../shared/decks.ts';
 import { findFormat } from '../../shared/formats.ts';
 import { sorted } from '../parts/deckOrder.ts';
 
@@ -133,12 +134,31 @@ export const addCards = (draft: Draft, group: string, cards: Card[]) => {
     );
 };
 
-export const setPicture = (draft: Draft, card: Card | null): Draft => {
+// Picking the ones that a deck has anyway leaves the choice to its commanders, so
+// that a new commander is pictured too
+export const setPictures = (draft: Draft, cards: Card[]): Draft => {
+    const names = cards.map((card) => {
+        return card.name;
+    });
+    const commanders = draft.content.commander.map((card) => {
+        return card.name;
+    });
+    const usual = picturedCards(commanders, []);
     return {
         ...draft,
-        cards:
-            card === null ? draft.cards : { ...draft.cards, [card.name]: card },
-        content: { ...draft.content, picture: card?.name ?? null },
+        cards: {
+            ...draft.cards,
+            ...Object.fromEntries(
+                cards.map((card) => {
+                    return [card.name, card];
+                }),
+            ),
+        },
+        content: {
+            ...draft.content,
+            pictures:
+                JSON.stringify(names) === JSON.stringify(usual) ? [] : names,
+        },
     };
 };
 
@@ -261,8 +281,12 @@ export const findDraft = (deckID: string, saved: DeckContent): Draft | null => {
         const {
             colors,
             format = saved.format,
-            picture = saved.picture,
-        } = draft.content as Partial<DeckContent>;
+            picture,
+            pictures,
+            ...rest
+        } = draft.content as Partial<DeckContent> & {
+            picture?: string | null;
+        };
         const cards = Object.fromEntries(
             Object.entries(draft.cards).map(
                 ([name, card]: [string, Card]): [string, Card] => {
@@ -275,10 +299,10 @@ export const findDraft = (deckID: string, saved: DeckContent): Draft | null => {
             ...draft,
             cards,
             content: {
-                ...draft.content,
+                ...(rest as DeckContent),
                 colors: colors ?? [],
                 format: findFormat(format),
-                picture,
+                pictures: readPictures({ picture, pictures }) ?? saved.pictures,
                 sections,
             },
         };

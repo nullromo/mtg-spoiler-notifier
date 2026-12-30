@@ -54,27 +54,40 @@ export const Miniature = ({ card }: { card: Card | undefined }) => {
     );
 };
 
-// A card or only its art, small. Its space is kept when there is no picture
-export const Thumb = ({
-    picture,
-    size,
-}: {
-    picture: Picture | null;
-    size: 'art' | 'thumb';
-}) => {
+// A whole card, small. Its space is kept when there is no picture
+export const Thumb = ({ picture }: { picture: Picture | undefined }) => {
     const image = picture?.image ?? null;
     return (
-        <span
-            className={size === 'art' ? 'thumb thumb-art' : 'thumb'}
-            data-card={picture?.name}
-        >
+        <span className='thumb' data-card={picture?.name}>
             {image !== null && (
                 <img
                     alt={picture?.name}
                     loading='lazy'
-                    src={imageURL(image, size)}
+                    src={imageURL(image, 'thumb')}
                 />
             )}
+        </span>
+    );
+};
+
+// The art of the cards that stand for a deck. All decks get the same space, and
+// the cards of one deck share it
+export const DeckArt = ({ pictures }: { pictures: Picture[] }) => {
+    return (
+        <span className='deck-art'>
+            {pictures.map(({ image, name }) => {
+                return (
+                    <span data-card={name} key={name}>
+                        {image !== null && (
+                            <img
+                                alt={name}
+                                loading='lazy'
+                                src={imageURL(image, 'art')}
+                            />
+                        )}
+                    </span>
+                );
+            })}
         </span>
     );
 };

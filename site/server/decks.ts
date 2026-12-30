@@ -2,7 +2,16 @@ import { randomInt } from 'node:crypto';
 import type { Selectable } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { deckChanges, deckNames, deckSize, groupsOf } from '../shared/decks.ts';
+import {
+    MOST_PICTURES,
+    deckChanges,
+    deckNames,
+    deckSize,
+    groupsOf,
+    picturedCards,
+    readPictures,
+    readingOrder,
+} from '../shared/decks.ts';
 import { FORMAT_IDS } from '../shared/formats.ts';
 import type { DeckText } from '../shared/deckText.ts';
 import { MOST_COPIES, mergeCards } from '../shared/deckText.ts';
@@ -36,40 +45,50 @@ const deckCards = z
 
 // Pages that have been open for a long time do not know about these, so they
 // send none
-type Later = 'format' | 'picture';
+type Later = 'format' | 'pictures';
 export type SentContent = Omit<DeckContent, Later> &
     Partial<Pick<DeckContent, Later>>;
 
-export const contentSchema: z.ZodType<SentContent> = z.object({
-    // pages that have been open for a long time send null for a deck without any
-    colors: z
-        .array(z.enum(COLORS))
-        .max(5)
-        .nullable()
-        .transform((colors) => {
-            return colors ?? [];
-        }),
-    commander: deckCards,
-    format: z.enum(FORMAT_IDS).nullable().optional(),
-    name: z
-        .string()
-        .trim()
-        .min(1, 'Give the deck a name.')
-        .max(100, 'That name is too long.'),
-    notes: z.string().max(50000, 'Those notes are too long.'),
-    picture: z.string().min(1).max(300).nullable().optional(),
-    primer: z.string().max(100000, 'That primer is too long.'),
-    sections: z
-        .array(
-            z.object({
-                cards: deckCards,
-                id: z.string().min(1).max(50),
-                inDeck: z.boolean().default(true),
-                name: z.string().trim().max(100, 'A section name is too long.'),
+const cardName = z.string().min(1).max(300);
+
+export const contentSchema: z.ZodType<SentContent> = z
+    .object({
+        // pages that have been open for a long time send null for a deck without any
+        colors: z
+            .array(z.enum(COLORS))
+            .max(5)
+            .nullable()
+            .transform((colors) => {
+                return colors ?? [];
             }),
-        )
-        .max(100),
-});
+        commander: deckCards,
+        format: z.enum(FORMAT_IDS).nullable().optional(),
+        name: z
+            .string()
+            .trim()
+            .min(1, 'Give the deck a name.')
+            .max(100, 'That name is too long.'),
+        notes: z.string().max(50000, 'Those notes are too long.'),
+        picture: cardName.nullable().optional(),
+        pictures: z.array(cardName).max(MOST_PICTURES).optional(),
+        primer: z.string().max(100000, 'That primer is too long.'),
+        sections: z
+            .array(
+                z.object({
+                    cards: deckCards,
+                    id: z.string().min(1).max(50),
+                    inDeck: z.boolean().default(true),
+                    name: z
+                        .string()
+                        .trim()
+                        .max(100, 'A section name is too long.'),
+                }),
+            )
+            .max(100),
+    })
+    .transform(({ picture, pictures, ...content }) => {
+        return { ...content, pictures: readPictures({ picture, pictures }) };
+    });
 
 const requireSize = (content: DeckContent) => {
     if (groupsOf(content).flat().length > MOST_CARDS) {
@@ -93,10 +112,6 @@ const notFound = () => {
     return new HTTPError(404, 'That deck does not exist.');
 };
 
-const pictureNames = ({ picture }: DeckContent) => {
-    return picture === null ? [] : [picture];
-};
-
 // Replaces every name with the name of the card it means. A name that matches
 // nothing stops the save, because storing the rest would lose it
 const canonicalize = async (
@@ -108,7 +123,7 @@ const canonicalize = async (
     const resolved = await resolveNames(database, [
         ...deckNames(content),
         ...candidates,
-        ...pictureNames(content),
+        ...content.pictures,
     ]);
     const missing = [...resolved]
         .filter(([, name]) => {
@@ -122,6 +137,15 @@ const canonicalize = async (
             missing,
         });
     }
+    const unique = (names: string[]) => {
+        return [
+            ...new Set(
+                names.map((name) => {
+                    return resolved.get(name) ?? name;
+                }),
+            ),
+        ];
+    };
     const rename = (cards: DeckCard[]) => {
         return mergeCards(
             cards.map((card) => {
@@ -133,13 +157,7 @@ const canonicalize = async (
         );
     };
     return {
-        candidates: [
-            ...new Set(
-                candidates.map((name) => {
-                    return resolved.get(name) ?? name;
-                }),
-            ),
-        ],
+        candidates: unique(candidates),
         content: {
             ...content,
             // always in the same order, no matter how they were chosen
@@ -147,10 +165,7 @@ const canonicalize = async (
                 return content.colors.includes(color);
             }),
             commander: rename(content.commander),
-            picture:
-                content.picture === null
-                    ? null
-                    : (resolved.get(content.picture) ?? content.picture),
+            pictures: unique(content.pictures),
             sections: content.sections.map((section) => {
                 return { ...section, cards: rename(section.cards) };
             }),
@@ -228,7 +243,7 @@ export const readDeck = async (
             ...new Set([
                 ...deckNames(row.content),
                 ...candidates,
-                ...pictureNames(row.content),
+                ...row.content.pictures,
             ]),
         ]),
         content: row.content,
@@ -249,7 +264,7 @@ export const createDeck = async (
         {
             ...draft.content,
             format: draft.content.format ?? null,
-            picture: draft.content.picture ?? null,
+            pictures: draft.content.pictures ?? [],
         },
         draft.candidates,
     );
@@ -373,11 +388,13 @@ export const saveDeck = async (
                 { version: deck.version },
             );
         }
-        const { format = deck.content.format, picture = deck.content.picture } =
-            change.content;
+        const {
+            format = deck.content.format,
+            pictures = deck.content.pictures,
+        } = change.content;
         const { candidates, content } = await canonicalize(
             transaction,
-            { ...change.content, format, picture },
+            { ...change.content, format, pictures },
             change.candidatesAdded,
         );
         const removed =
@@ -535,7 +552,7 @@ export const listDecks = async (
             'id',
             'name',
             'outside',
-            'picture',
+            'pictures',
             'updated_at',
         ])
         .where('user_id', '=', userID)
@@ -551,19 +568,15 @@ export const listDecks = async (
     const byDeck = Map.groupBy(candidates, (candidate) => {
         return candidate.deck_id;
     });
-    const pictureOf = (deck: (typeof decks)[number]) => {
-        return deck.picture ?? deck.commanders[0] ?? null;
-    };
-    const pictured = await cardsByName(
+    const known = await cardsByName(
         database,
-        decks.map(pictureOf).filter((name) => {
-            return name !== null;
+        decks.flatMap((deck) => {
+            return [...deck.commanders, ...deck.pictures];
         }),
     );
     return decks
         .map((deck) => {
             const waiting = byDeck.get(deck.id) ?? [];
-            const picture = pictureOf(deck);
             return {
                 candidates: waiting.map((candidate) => {
                     return candidate.card_name;
@@ -582,13 +595,12 @@ export const listDecks = async (
                         name: section.name,
                     };
                 }),
-                picture:
-                    picture === null
-                        ? null
-                        : {
-                              image: pictured[picture]?.front ?? null,
-                              name: picture,
-                          },
+                pictures: picturedCards(
+                    deck.commanders.toSorted(readingOrder(known)),
+                    deck.pictures,
+                ).map((name) => {
+                    return { image: known[name]?.front ?? null, name };
+                }),
                 updatedAt: deck.updated_at.toISOString(),
             };
         })

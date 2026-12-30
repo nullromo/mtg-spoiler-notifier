@@ -68,7 +68,7 @@ export const content = (overrides: Partial<DeckContent> = {}): DeckContent => {
         format: null,
         name: 'Deck',
         notes: '',
-        picture: null,
+        pictures: [],
         primer: '',
         sections: [],
         ...overrides,

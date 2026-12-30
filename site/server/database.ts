@@ -53,7 +53,7 @@ export type Tables = {
         name: GeneratedAlways<string>;
         // the sections that are not in the deck
         outside: GeneratedAlways<Section[]>;
-        picture: GeneratedAlways<string | null>;
+        pictures: GeneratedAlways<string[]>;
         // when the cards that are in the deck changed. Its versions have the
         // times of all saves
         updated_at: Generated<Date>;
@@ -400,6 +400,30 @@ const migrations = {
                         set content = '{"picture": null}' || content;
                     alter table decks add column picture text
                         generated always as (content ->> 'picture') stored;
+                `,
+                )
+                .execute(database);
+        },
+    },
+    '0012-several-pictures': {
+        up: async (database: Kysely<unknown>) => {
+            const makeList = (table: 'decks' | 'versions') => {
+                return `
+                    update ${table} set content = content - 'picture' ||
+                        jsonb_build_object('pictures', case
+                            when content ->> 'picture' is null then '[]'
+                            else jsonb_build_array(content -> 'picture')
+                        end);
+                `;
+            };
+            await sql
+                .raw(
+                    `
+                    alter table decks drop column picture;
+                    ${makeList('decks')}
+                    ${makeList('versions')}
+                    alter table decks add column pictures jsonb not null
+                        generated always as (content -> 'pictures') stored;
                 `,
                 )
                 .execute(database);

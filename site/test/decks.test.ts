@@ -19,6 +19,7 @@ import type {
     Session,
     VersionSummary,
 } from '../shared/types.ts';
+import type { Database } from '../server/database.ts';
 import { migrate } from '../server/database.ts';
 import { listDecks } from '../server/decks.ts';
 import type { Visitor } from './support.ts';
@@ -392,52 +393,64 @@ describe('decks', async () => {
         assert.equal(profile.username, 'ana');
         assert.ok(!JSON.stringify(profile).includes('@example.com'));
         const deck = profile.decks.find((candidate) => {
-            return candidate.picture?.name === 'Arixmethes';
+            return candidate.pictures[0]?.name === 'Arixmethes';
         });
-        assert.match(deck?.picture?.image ?? '', /Arixmethes/);
+        assert.match(deck?.pictures[0]?.image ?? '', /Arixmethes/);
         assert.deepEqual(deck?.cards, ['Arixmethes', 'Island']);
     });
 
-    test('a deck is pictured by the card its owner picked', async () => {
-        const commander = [{ name: 'Arixmethes', quantity: 1 }];
+    test('a deck is pictured by the cards its owner picked', async () => {
+        const commander = ['Negate', 'Arixmethes'].map((name) => {
+            return { name, quantity: 1 };
+        });
         const pictured = async (id: string) => {
             const decks = await person.ok<DeckSummary[]>('GET', '/api/decks');
             const deck = decks.find((candidate) => {
                 return candidate.id === id;
             });
             assert.ok(deck);
-            return deck.picture;
+            deck.pictures.forEach(({ image, name }) => {
+                assert.ok(image?.includes(name));
+            });
+            return deck.pictures.map(({ name }) => {
+                return name;
+            });
         };
-        const plain = await create();
-        assert.equal(await pictured(plain), null);
+        assert.deepEqual(await pictured(await create()), []);
         const id = await create({ commander });
-        assert.equal((await pictured(id))?.name, 'Arixmethes');
+        assert.deepEqual(await pictured(id), ['Arixmethes', 'Negate']);
 
-        // it does not have to be in the deck
-        await save(id, 1, { commander, picture: 'shark' });
-        const picked = await pictured(id);
-        assert.equal(picked?.name, 'Shark');
-        assert.match(picked.image ?? '', /Shark/);
+        // they do not have to be in the deck
+        const pictures = ['shark', 'Arixmethes', 'Shark'];
+        await save(id, 1, { commander, pictures });
+        assert.deepEqual(await pictured(id), ['Shark', 'Arixmethes']);
         const deck = await read(id);
-        assert.equal(deck.content.picture, 'Shark');
+        assert.deepEqual(deck.content.pictures, ['Shark', 'Arixmethes']);
         assert.ok(deck.cards.Shark);
 
-        // a page that does not know about pictures keeps the one that is there
-        const { picture, ...older } = content({ commander });
-        assert.equal(picture, null);
-        await person.ok('PUT', `/api/decks/${id}`, {
-            candidatesAdded: [],
-            candidatesRemoved: [],
-            content: older,
-            startedFrom: 2,
-            version: 2,
-        });
-        assert.equal((await pictured(id))?.name, 'Shark');
-
-        const wrong = await save(id, 3, { commander, picture: 'Nothing' });
+        const wrong = await save(id, 2, { commander, pictures: ['Nothing'] });
         assert.equal(wrong.status, 422);
-        await save(id, 3, { commander });
-        assert.equal((await pictured(id))?.name, 'Arixmethes');
+        const many = ['Arixmethes', 'Island', 'Negate', 'Ponder'];
+        const tooMany = await save(id, 2, { commander, pictures: many });
+        assert.equal(tooMany.status, 400);
+
+        // a page that has been open for a long time says it in another way, or
+        // not at all, which keeps the ones that are there
+        const older = async (version: number, picture?: string | null) => {
+            const { pictures: none, ...rest } = content({ commander });
+            assert.deepEqual(none, []);
+            await person.ok('PUT', `/api/decks/${id}`, {
+                candidatesAdded: [],
+                candidatesRemoved: [],
+                content: { ...rest, picture },
+                startedFrom: version,
+                version,
+            });
+            return pictured(id);
+        };
+        assert.deepEqual(await older(2), ['Shark', 'Arixmethes']);
+        assert.deepEqual(await older(3, 'Ponder'), ['Ponder']);
+        assert.deepEqual(await older(4, null), ['Arixmethes', 'Negate']);
     });
 
     test('only the cards in a deck change when it was updated', async () => {
@@ -488,7 +501,7 @@ describe('decks', async () => {
                 format: 'commander',
                 name: 'Other',
                 notes: 'Other',
-                picture: 'Shark',
+                pictures: ['Shark'],
                 primer: 'Other',
             }),
             false,
@@ -829,40 +842,76 @@ describe('decks from when every save was an update', async () => {
     });
 });
 
-describe('decks from before they had pictures', async () => {
-    const database = await createDatabase('0010-when-cards-changed');
-
-    test('they have the picture of the commander', async () => {
+describe('decks from when they had at most one picture', () => {
+    const start = async (last: Parameters<typeof createDatabase>[0]) => {
+        const database = await createDatabase(last);
         await sql`
             insert into users (email, username, password_hash, inbox_start)
             values ('ana@example.com', 'ana', '', now())
         `.execute(database);
-        const { picture, ...older } = content({
-            commander: [{ name: 'Shark', quantity: 1 }],
-        });
-        assert.equal(picture, null);
+        return database;
+    };
+    const { pictures, ...older } = content({
+        commander: [{ name: 'Shark', quantity: 1 }],
+    });
+    assert.deepEqual(pictures, []);
+
+    const add = async (database: Database, id: string, stored: unknown) => {
         await sql`
             insert into decks (id, user_id, content)
-            values ('deck', 1, ${JSON.stringify(older)})
+            values (${id}, 1, ${JSON.stringify(stored)})
         `.execute(database);
         await sql`
             insert into versions (deck_id, number, content, size)
-            values ('deck', 1, ${JSON.stringify(older)}, 1)
+            values (${id}, 1, ${JSON.stringify(stored)}, 1)
         `.execute(database);
-        await migrate(database);
-        const version = await database
-            .selectFrom('versions')
-            .select('content')
-            .executeTakeFirstOrThrow();
-        const deck = await database
+    };
+    const check = async (database: Database, expected: string[][]) => {
+        const decks = await database
             .selectFrom('decks')
             .select('content')
-            .executeTakeFirstOrThrow();
-        [deck, version].forEach((row) => {
-            assert.deepEqual(row.content, { ...older, picture: null });
+            .orderBy('id')
+            .execute();
+        const versions = await database
+            .selectFrom('versions')
+            .select('content')
+            .orderBy('deck_id')
+            .execute();
+        [decks, versions].forEach((rows) => {
+            assert.deepEqual(
+                rows.map((row) => {
+                    return row.content;
+                }),
+                expected.map((names) => {
+                    return { ...older, pictures: names };
+                }),
+            );
         });
-        const [listed] = await listDecks(database, 1);
-        assert.deepEqual(listed?.picture, { image: null, name: 'Shark' });
+    };
+
+    test('the one that they had is kept', async () => {
+        const database = await start('0011-pictures');
+        await add(database, 'deck 0', { ...older, picture: 'Ponder' });
+        await add(database, 'deck 1', { ...older, picture: null });
+        await migrate(database);
+        await check(database, [['Ponder'], []]);
+        const listed = await listDecks(database, 1);
+        assert.deepEqual(
+            listed.map((deck) => {
+                return deck.pictures;
+            }),
+            [
+                [{ image: null, name: 'Ponder' }],
+                [{ image: null, name: 'Shark' }],
+            ],
+        );
+    });
+
+    test('decks without the setting have none', async () => {
+        const database = await start('0010-when-cards-changed');
+        await add(database, 'deck 0', older);
+        await migrate(database);
+        await check(database, [[]]);
     });
 });
 

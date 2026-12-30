@@ -50,9 +50,9 @@ export type DeckContent = {
     format: Format | null;
     name: string;
     notes: string;
-    // the card whose picture stands for the deck in lists, or null for the
-    // commander's. It does not have to be in the deck
-    picture: string | null;
+    // the cards whose pictures stand for the deck in lists, or none for the
+    // commander's. They do not have to be in the deck
+    pictures: string[];
     primer: string;
     sections: Section[];
 };
@@ -80,7 +80,7 @@ export type DeckSummary = {
     name: string;
     // the sections that are not in the deck
     outside: Array<{ cards: string[]; name: string }>;
-    picture: Picture | null;
+    pictures: Picture[];
     // when the cards that are in the deck changed
     updatedAt: string;
 };
