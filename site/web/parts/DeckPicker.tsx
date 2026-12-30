@@ -30,7 +30,9 @@ const DeckGlance = ({
     return (
         <div className='sheet sheet-full'>
             <header className='glance-head'>
-                {deck.picture !== null && <Thumb picture={deck.picture} />}
+                {deck.picture !== null && (
+                    <Thumb picture={deck.picture} size='thumb' />
+                )}
                 <div>
                     <h1>{deck.name}</h1>
                     <Identity colors={deck.colors} />
@@ -198,7 +200,10 @@ export const DeckPicker = ({
                                         }}
                                         type='checkbox'
                                     />
-                                    <Thumb picture={deck.picture} />
+                                    <Thumb
+                                        picture={deck.picture}
+                                        size='thumb'
+                                    />
                                     <span className='pick-name'>
                                         <strong>{deck.name}</strong>
                                         <span className='pick-line'>

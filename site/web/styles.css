@@ -602,6 +602,11 @@ nav .nav-end {
     width: 100%;
     height: 100%;
     border-radius: 4px;
+    object-fit: cover;
+}
+
+.thumb-art {
+    width: 88px;
 }
 
 .toast {
@@ -1107,7 +1112,7 @@ nav .nav-end {
 .deck-list li {
     display: grid;
     grid-template-columns:
-        46px minmax(180px, 2fr) minmax(110px, 1fr)
+        88px minmax(180px, 2fr) minmax(110px, 1fr)
         minmax(140px, 1fr) minmax(170px, 1fr);
     align-items: center;
     column-gap: 20px;
@@ -1161,18 +1166,17 @@ nav .nav-end {
     .deck-list li {
         grid-template-areas:
             'thumb name name'
-            'thumb colors date'
-            'thumb count count';
-        grid-template-columns: 46px auto 1fr;
+            'thumb colors colors'
+            'date date count';
+        grid-template-columns: 88px auto 1fr;
         align-items: center;
-        gap: 4px 10px;
-        padding: 9px 12px;
+        gap: 4px 12px;
+        padding: 10px 12px;
     }
 
     .deck-list .thumb {
         grid-area: thumb;
         align-self: start;
-        margin-right: 10px;
     }
 
     .deck-name {
@@ -1190,6 +1194,8 @@ nav .nav-end {
 
     .deck-count {
         grid-area: count;
+        justify-self: end;
+        font-size: 15px;
     }
 
     .deck-count:not(:has(.waiting)) {

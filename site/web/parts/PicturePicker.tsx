@@ -26,6 +26,7 @@ export const PicturePicker = ({
                             ? null
                             : { image: shown.front, name: shown.name }
                     }
+                    size='art'
                 />
                 <div>
                     {shown !== null && <p>{shown.name}</p>}

@@ -111,7 +111,7 @@ export const DeckList = ({
                     const waiting = deck.candidates.length;
                     return (
                         <li key={deck.id}>
-                            <Thumb picture={deck.picture} />
+                            <Thumb picture={deck.picture} size='art' />
                             <Link
                                 className='deck-name'
                                 onClick={keep}

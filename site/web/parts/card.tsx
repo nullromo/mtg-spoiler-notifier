@@ -54,16 +54,25 @@ export const Miniature = ({ card }: { card: Card | undefined }) => {
     );
 };
 
-// A whole card, small. Its space is kept when there is no picture
-export const Thumb = ({ picture }: { picture: Picture | null }) => {
+// A card or only its art, small. Its space is kept when there is no picture
+export const Thumb = ({
+    picture,
+    size,
+}: {
+    picture: Picture | null;
+    size: 'art' | 'thumb';
+}) => {
     const image = picture?.image ?? null;
     return (
-        <span className='thumb' data-card={picture?.name}>
+        <span
+            className={size === 'art' ? 'thumb thumb-art' : 'thumb'}
+            data-card={picture?.name}
+        >
             {image !== null && (
                 <img
                     alt={picture?.name}
                     loading='lazy'
-                    src={imageURL(image, 'thumb')}
+                    src={imageURL(image, size)}
                 />
             )}
         </span>
