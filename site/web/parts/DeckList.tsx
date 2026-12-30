@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import {
     Link,
@@ -53,6 +53,13 @@ export const DeckList = ({
         setView({ ...view, ...changed });
     };
     const listed = listDecks(decks, view);
+    // of all decks, so that names stay where they are while the list is filtered
+    const mostPictures = Math.max(
+        1,
+        ...decks.map((deck) => {
+            return deck.pictures.length;
+        }),
+    );
     return (
         <>
             <div className='bar'>
@@ -106,21 +113,22 @@ export const DeckList = ({
                     </button>
                 </div>
             </div>
-            <ul className='deck-list'>
+            <ul
+                className='deck-list'
+                style={{ '--pictures': mostPictures } as CSSProperties}
+            >
                 {listed.map((deck) => {
                     const waiting = deck.candidates.length;
                     return (
                         <li key={deck.id}>
-                            <div className='deck-lead'>
-                                <DeckArt pictures={deck.pictures} />
-                                <Link
-                                    className='deck-name'
-                                    onClick={keep}
-                                    to={`/decks/${deck.id}`}
-                                >
-                                    {deck.name}
-                                </Link>
-                            </div>
+                            <DeckArt pictures={deck.pictures} />
+                            <Link
+                                className='deck-name'
+                                onClick={keep}
+                                to={`/decks/${deck.id}`}
+                            >
+                                {deck.name}
+                            </Link>
                             <Identity colors={deck.colors} />
                             <span className='deck-count'>
                                 <span className={waiting > 0 ? 'waiting' : ''}>
