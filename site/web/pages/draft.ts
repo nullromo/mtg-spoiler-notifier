@@ -133,6 +133,15 @@ export const addCards = (draft: Draft, group: string, cards: Card[]) => {
     );
 };
 
+export const setPicture = (draft: Draft, card: Card | null): Draft => {
+    return {
+        ...draft,
+        cards:
+            card === null ? draft.cards : { ...draft.cards, [card.name]: card },
+        content: { ...draft.content, picture: card?.name ?? null },
+    };
+};
+
 export const moveCard = (
     draft: Draft,
     card: DeckCard,
@@ -249,8 +258,11 @@ export const findDraft = (deckID: string, saved: DeckContent): Draft | null => {
                 return { ...section, inDeck: section.inDeck ?? true };
             },
         );
-        const { colors, format = saved.format } =
-            draft.content as Partial<DeckContent>;
+        const {
+            colors,
+            format = saved.format,
+            picture = saved.picture,
+        } = draft.content as Partial<DeckContent>;
         const cards = Object.fromEntries(
             Object.entries(draft.cards).map(
                 ([name, card]: [string, Card]): [string, Card] => {
@@ -266,6 +278,7 @@ export const findDraft = (deckID: string, saved: DeckContent): Draft | null => {
                 ...draft.content,
                 colors: colors ?? [],
                 format: findFormat(format),
+                picture,
                 sections,
             },
         };

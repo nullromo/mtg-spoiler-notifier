@@ -958,11 +958,9 @@ nav .nav-end {
     border-bottom: 1px solid var(--line);
 }
 
-.glance-head img {
-    flex: none;
+.glance-head .thumb {
     width: 72px;
     height: 100px;
-    border-radius: 5px;
 }
 
 .glance-head h1 {
@@ -1785,6 +1783,33 @@ img.miniature {
 .settings .outline,
 .settings .danger {
     min-height: 40px;
+}
+
+/* what is found takes up space in the window, instead of lying on top of it */
+.settings .card-search ul {
+    position: static;
+    margin-top: 6px;
+    box-shadow: none;
+}
+
+.field .card-search {
+    flex: none;
+}
+
+.picture-now {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.picture-now .quiet {
+    min-height: 32px;
+    padding: 0;
+}
+
+.picture-now .thumb {
+    border-radius: 4px;
+    background: var(--line);
 }
 
 .in-deck {

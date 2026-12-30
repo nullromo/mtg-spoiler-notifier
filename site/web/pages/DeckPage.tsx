@@ -34,6 +34,7 @@ import { know } from '../parts/knownCards.ts';
 import { sorted } from '../parts/deckOrder.ts';
 import { NotesBox, NotesText } from '../parts/Notes.tsx';
 import { PasteNames } from '../parts/PasteNames.tsx';
+import { PicturePicker } from '../parts/PicturePicker.tsx';
 import { Popover } from '../parts/Popover.tsx';
 import { Primer } from '../parts/Primer.tsx';
 import { Quantity } from '../parts/Quantity.tsx';
@@ -54,6 +55,7 @@ import {
     keepDraft,
     moveCard,
     moveSection,
+    setPicture,
     setQuantity,
     startDraft,
 } from './draft.ts';
@@ -856,6 +858,21 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                                         changeContent({ format });
                                     }}
                                 />
+                                <PicturePicker
+                                    commander={
+                                        cards[
+                                            content.commander[0]?.name ?? ''
+                                        ] ?? null
+                                    }
+                                    onChange={(card) => {
+                                        change((current) => {
+                                            return setPicture(current, card);
+                                        });
+                                    }}
+                                    picked={
+                                        cards[content.picture ?? ''] ?? null
+                                    }
+                                />
                                 <hr />
                                 <button
                                     className='danger'
@@ -1029,6 +1046,7 @@ const Editor = ({ load }: { load: Loaded<Deck> & { data: Deck } }) => {
                         </Popover>
                         <CardSearch
                             format={content.format}
+                            label='Add a card'
                             onPick={(card) => {
                                 change((current) => {
                                     return addCards(current, target, [card]);

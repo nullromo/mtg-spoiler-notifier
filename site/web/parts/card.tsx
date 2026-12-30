@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Card } from '../../shared/types.ts';
+import type { Card, Picture } from '../../shared/types.ts';
 import { know } from './knownCards.ts';
 
 // The pictures that Scryfall has of a card: only its art, and the whole card in
@@ -51,6 +51,22 @@ export const Miniature = ({ card }: { card: Card | undefined }) => {
             loading='lazy'
             src={imageURL(image, 'art')}
         />
+    );
+};
+
+// A whole card, small. Its space is kept when there is no picture
+export const Thumb = ({ picture }: { picture: Picture | null }) => {
+    const image = picture?.image ?? null;
+    return (
+        <span className='thumb' data-card={picture?.name}>
+            {image !== null && (
+                <img
+                    alt={picture?.name}
+                    loading='lazy'
+                    src={imageURL(image, 'thumb')}
+                />
+            )}
+        </span>
     );
 };
 

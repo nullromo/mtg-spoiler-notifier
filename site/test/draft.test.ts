@@ -13,6 +13,7 @@ import {
     keepDraft,
     moveCard,
     moveSection,
+    setPicture,
     setQuantity,
     startDraft,
 } from '../web/pages/draft.ts';
@@ -119,6 +120,11 @@ describe('editing a deck', () => {
             content: { ...draft.content, name: 'Other' },
         };
         assert.equal(isChanged(named, deck), true);
+        const pictured = setPicture(draft, card('Ponder'));
+        assert.equal(pictured.content.picture, 'Ponder');
+        assert.equal(pictured.cards.Ponder?.name, 'Ponder');
+        assert.equal(isChanged(pictured, deck), true);
+        assert.equal(isChanged(setPicture(pictured, null), deck), false);
     });
 
     test('moving a card keeps its quantity, and joins the same card', () => {
@@ -221,8 +227,8 @@ describe('editing a deck', () => {
         });
         assert.match([...stored.values()].join(), /"colors":null/);
         assert.deepEqual(findDraft('deck', deck.content), draft);
-        // one that does not know about formats keeps the one of the saved deck,
-        // and its cards are not banned anywhere
+        // one that does not know about formats and pictures keeps the ones of the
+        // saved deck, and its cards are not banned anywhere
         const older = addCards(draft, 's1', [card('Ponder')]);
         keepDraft('deck', older);
         stored.forEach((text, key) => {
@@ -230,12 +236,21 @@ describe('editing a deck', () => {
                 key,
                 text
                     .replace('"format":null,', '')
+                    .replace('"picture":null,', '')
                     .replaceAll('"banned":[],', ''),
             );
         });
-        assert.doesNotMatch([...stored.values()].join(), /format|banned/);
-        const found = findDraft('deck', { ...deck.content, format: 'modern' });
+        assert.doesNotMatch(
+            [...stored.values()].join(),
+            /format|picture|banned/,
+        );
+        const found = findDraft('deck', {
+            ...deck.content,
+            format: 'modern',
+            picture: 'Shark',
+        });
         assert.equal(found?.content.format, 'modern');
+        assert.equal(found.content.picture, 'Shark');
         assert.deepEqual(found.cards, older.cards);
         stored.forEach((text, key) => {
             stored.set(key, text.replace('"content":{', '$&"format":"brawl",'));

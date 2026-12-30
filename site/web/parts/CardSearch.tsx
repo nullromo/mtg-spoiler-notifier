@@ -12,10 +12,14 @@ import { Warnings } from './Warnings.tsx';
 // are dimmed, and can still be picked
 export const CardSearch = ({
     format,
+    label,
+    most = 10,
     onPick,
     present,
 }: {
     format: Format | null;
+    label: string;
+    most?: number;
     onPick: (card: Card) => void;
     present: Set<string>;
 }) => {
@@ -44,7 +48,7 @@ export const CardSearch = ({
         );
     }, [data]);
     const current = query.trim() === wanted;
-    const cards = query.trim() === '' ? [] : (data ?? []).slice(0, 10);
+    const cards = query.trim() === '' ? [] : (data ?? []).slice(0, most);
     const pick = (card: Card) => {
         onPick(card);
         setQuery('');
@@ -59,7 +63,7 @@ export const CardSearch = ({
                 aria-autocomplete='list'
                 aria-controls={listID}
                 aria-expanded={cards.length > 0}
-                aria-label='Add a card'
+                aria-label={label}
                 onChange={(event) => {
                     setQuery(event.target.value);
                     setActive(0);
@@ -74,7 +78,9 @@ export const CardSearch = ({
                                 Math.max(cards.length - 1, 0),
                             ),
                         );
-                    } else if (event.key === 'Escape') {
+                    } else if (event.key === 'Escape' && query !== '') {
+                        // the window that the box is in stays open
+                        event.stopPropagation();
                         setQuery('');
                     } else if (event.key === 'Enter') {
                         event.preventDefault();
@@ -86,7 +92,7 @@ export const CardSearch = ({
                         }
                     }
                 }}
-                placeholder='Add a card'
+                placeholder={label}
                 role='combobox'
                 value={query}
             />

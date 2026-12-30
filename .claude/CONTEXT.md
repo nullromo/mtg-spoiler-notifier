@@ -169,6 +169,12 @@ has picked one. It only decides which warnings the cards get, such as being
 banned. The site does not stop anybody from putting any card in any deck.
 _Avoid_: Game type, legality
 
+**Preview image**:
+The picture of a card that stands for a deck in lists. A deck's owner can pick
+any card for it, in the deck or not, and until then it is the commander's. It has
+nothing to do with previews, which are new cards. The code calls it the picture.
+_Avoid_: Cover, avatar, icon
+
 **Warning**:
 A small mark on a card in a deck about something its owner may have missed: the
 card is banned in the format of the deck, it is in the deck more than once, or it

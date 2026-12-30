@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { fits, whereIn } from '../../shared/decks.ts';
 import type { Card, Deck, DeckSummary } from '../../shared/types.ts';
 import { useLoad } from '../hooks.ts';
-import { imageURL } from './card.tsx';
+import { Thumb } from './card.tsx';
 import { Identity } from './colors.tsx';
 import { DeckOutline } from './DeckOutline.tsx';
 import { ErrorText } from './feedback.tsx';
@@ -30,13 +30,7 @@ const DeckGlance = ({
     return (
         <div className='sheet sheet-full'>
             <header className='glance-head'>
-                {deck.commanderImage !== null && (
-                    <img
-                        alt={deck.commander ?? ''}
-                        data-card={deck.commander ?? undefined}
-                        src={imageURL(deck.commanderImage, 'thumb')}
-                    />
-                )}
+                {deck.picture !== null && <Thumb picture={deck.picture} />}
                 <div>
                     <h1>{deck.name}</h1>
                     <Identity colors={deck.colors} />
@@ -204,20 +198,7 @@ export const DeckPicker = ({
                                         }}
                                         type='checkbox'
                                     />
-                                    <span
-                                        className='thumb'
-                                        data-card={deck.commander ?? undefined}
-                                    >
-                                        {deck.commanderImage !== null && (
-                                            <img
-                                                alt=''
-                                                src={imageURL(
-                                                    deck.commanderImage,
-                                                    'thumb',
-                                                )}
-                                            />
-                                        )}
-                                    </span>
+                                    <Thumb picture={deck.picture} />
                                     <span className='pick-name'>
                                         <strong>{deck.name}</strong>
                                         <span className='pick-line'>

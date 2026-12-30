@@ -50,6 +50,9 @@ export type DeckContent = {
     format: Format | null;
     name: string;
     notes: string;
+    // the card whose picture stands for the deck in lists, or null for the
+    // commander's. It does not have to be in the deck
+    picture: string | null;
     primer: string;
     sections: Section[];
 };
@@ -64,19 +67,20 @@ export type Deck = {
     version: number;
 };
 
+export type Picture = { image: string | null; name: string };
+
 export type DeckSummary = {
     candidates: string[];
     // the commander and the sections that are in the deck
     cards: string[];
     colors: Color[];
-    commander: string | null;
-    commanderImage: string | null;
     createdAt: string;
     filedAt: string | null;
     id: string;
     name: string;
     // the sections that are not in the deck
     outside: Array<{ cards: string[]; name: string }>;
+    picture: Picture | null;
     // when the cards that are in the deck changed
     updatedAt: string;
 };

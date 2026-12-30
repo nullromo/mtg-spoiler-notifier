@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { withDefaultSections } from '../../shared/decks.ts';
 import type { Format } from '../../shared/formats.ts';
-import type { Color, ParsedDeck, Unmatched } from '../../shared/types.ts';
+import type { Card, Color, ParsedDeck, Unmatched } from '../../shared/types.ts';
 import { api } from '../api.ts';
 import { useAction, useSession, useTitle } from '../hooks.ts';
 import { ColorPicker } from '../parts/colors.tsx';
 import { ErrorText } from '../parts/feedback.tsx';
 import { FormatPicker } from '../parts/FormatPicker.tsx';
 import { Corrections, correctionFor } from '../parts/PasteNames.tsx';
+import { PicturePicker } from '../parts/PicturePicker.tsx';
 
 export const NewDeckPage = () => {
     useTitle('New deck');
@@ -18,6 +19,7 @@ export const NewDeckPage = () => {
     const [name, setName] = useState('');
     const [colors, setColors] = useState<Color[]>([]);
     const [format, setFormat] = useState<Format | null>(null);
+    const [picture, setPicture] = useState<Card | null>(null);
     const [text, setText] = useState('');
     const [unmatched, setUnmatched] = useState<Unmatched[]>([]);
     const [fixes, setFixes] = useState<Record<string, string>>({});
@@ -60,6 +62,7 @@ export const NewDeckPage = () => {
                 format,
                 name,
                 notes: '',
+                picture: picture?.name ?? null,
                 primer: '',
                 sections: withDefaultSections(filled).map((section, index) => {
                     return { ...section, id: `s${index + 1}` };
@@ -101,6 +104,11 @@ export const NewDeckPage = () => {
                     />
                 </div>
                 <FormatPicker format={format} onChange={setFormat} />
+                <PicturePicker
+                    commander={null}
+                    onChange={setPicture}
+                    picked={picture}
+                />
                 {unmatched.length === 0 ? (
                     <label className='field'>
                         <span>Deck list</span>

@@ -34,10 +34,11 @@ const deckCards = z
     )
     .max(MOST_CARDS);
 
-// A page that has been open for a long time does not know about the format of
-// the deck, so it sends none
-export type SentContent = Omit<DeckContent, 'format'> &
-    Partial<Pick<DeckContent, 'format'>>;
+// Pages that have been open for a long time do not know about these, so they
+// send none
+type Later = 'format' | 'picture';
+export type SentContent = Omit<DeckContent, Later> &
+    Partial<Pick<DeckContent, Later>>;
 
 export const contentSchema: z.ZodType<SentContent> = z.object({
     // pages that have been open for a long time send null for a deck without any
@@ -56,6 +57,7 @@ export const contentSchema: z.ZodType<SentContent> = z.object({
         .min(1, 'Give the deck a name.')
         .max(100, 'That name is too long.'),
     notes: z.string().max(50000, 'Those notes are too long.'),
+    picture: z.string().min(1).max(300).nullable().optional(),
     primer: z.string().max(100000, 'That primer is too long.'),
     sections: z
         .array(
@@ -91,6 +93,10 @@ const notFound = () => {
     return new HTTPError(404, 'That deck does not exist.');
 };
 
+const pictureNames = ({ picture }: DeckContent) => {
+    return picture === null ? [] : [picture];
+};
+
 // Replaces every name with the name of the card it means. A name that matches
 // nothing stops the save, because storing the rest would lose it
 const canonicalize = async (
@@ -102,6 +108,7 @@ const canonicalize = async (
     const resolved = await resolveNames(database, [
         ...deckNames(content),
         ...candidates,
+        ...pictureNames(content),
     ]);
     const missing = [...resolved]
         .filter(([, name]) => {
@@ -140,6 +147,10 @@ const canonicalize = async (
                 return content.colors.includes(color);
             }),
             commander: rename(content.commander),
+            picture:
+                content.picture === null
+                    ? null
+                    : (resolved.get(content.picture) ?? content.picture),
             sections: content.sections.map((section) => {
                 return { ...section, cards: rename(section.cards) };
             }),
@@ -214,7 +225,11 @@ export const readDeck = async (
     return {
         candidates,
         cards: await cardsByName(database, [
-            ...new Set([...deckNames(row.content), ...candidates]),
+            ...new Set([
+                ...deckNames(row.content),
+                ...candidates,
+                ...pictureNames(row.content),
+            ]),
         ]),
         content: row.content,
         id: row.id,
@@ -231,7 +246,11 @@ export const createDeck = async (
 ) => {
     const { candidates, content } = await canonicalize(
         database,
-        { ...draft.content, format: draft.content.format ?? null },
+        {
+            ...draft.content,
+            format: draft.content.format ?? null,
+            picture: draft.content.picture ?? null,
+        },
         draft.candidates,
     );
     const id = newID();
@@ -354,10 +373,11 @@ export const saveDeck = async (
                 { version: deck.version },
             );
         }
-        const { format = deck.content.format } = change.content;
+        const { format = deck.content.format, picture = deck.content.picture } =
+            change.content;
         const { candidates, content } = await canonicalize(
             transaction,
-            { ...change.content, format },
+            { ...change.content, format, picture },
             change.candidatesAdded,
         );
         const removed =
@@ -515,6 +535,7 @@ export const listDecks = async (
             'id',
             'name',
             'outside',
+            'picture',
             'updated_at',
         ])
         .where('user_id', '=', userID)
@@ -530,27 +551,25 @@ export const listDecks = async (
     const byDeck = Map.groupBy(candidates, (candidate) => {
         return candidate.deck_id;
     });
-    const commanders = await cardsByName(
+    const pictureOf = (deck: (typeof decks)[number]) => {
+        return deck.picture ?? deck.commanders[0] ?? null;
+    };
+    const pictured = await cardsByName(
         database,
-        decks.flatMap((deck) => {
-            return deck.commanders.slice(0, 1);
+        decks.map(pictureOf).filter((name) => {
+            return name !== null;
         }),
     );
     return decks
         .map((deck) => {
             const waiting = byDeck.get(deck.id) ?? [];
-            const commander = deck.commanders[0] ?? null;
+            const picture = pictureOf(deck);
             return {
                 candidates: waiting.map((candidate) => {
                     return candidate.card_name;
                 }),
                 cards: [...new Set([...deck.commanders, ...deck.card_names])],
                 colors: deck.colors,
-                commander,
-                commanderImage:
-                    commander === null
-                        ? null
-                        : (commanders[commander]?.front ?? null),
                 createdAt: deck.created_at.toISOString(),
                 filedAt: waiting.at(-1)?.filed_at.toISOString() ?? null,
                 id: deck.id,
@@ -563,6 +582,13 @@ export const listDecks = async (
                         name: section.name,
                     };
                 }),
+                picture:
+                    picture === null
+                        ? null
+                        : {
+                              image: pictured[picture]?.front ?? null,
+                              name: picture,
+                          },
                 updatedAt: deck.updated_at.toISOString(),
             };
         })

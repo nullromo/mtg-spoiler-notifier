@@ -53,6 +53,7 @@ export type Tables = {
         name: GeneratedAlways<string>;
         // the sections that are not in the deck
         outside: GeneratedAlways<Section[]>;
+        picture: GeneratedAlways<string | null>;
         // when the cards that are in the deck changed. Its versions have the
         // times of all saves
         updated_at: Generated<Date>;
@@ -384,6 +385,21 @@ const migrations = {
                     )
                     update decks set updated_at = latest.saved_at
                     from latest where latest.deck_id = decks.id;
+                `,
+                )
+                .execute(database);
+        },
+    },
+    '0011-pictures': {
+        up: async (database: Kysely<unknown>) => {
+            await sql
+                .raw(
+                    `
+                    update decks set content = '{"picture": null}' || content;
+                    update versions
+                        set content = '{"picture": null}' || content;
+                    alter table decks add column picture text
+                        generated always as (content ->> 'picture') stored;
                 `,
                 )
                 .execute(database);

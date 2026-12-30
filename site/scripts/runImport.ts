@@ -191,6 +191,7 @@ export const runImport = async (call: Call, options: Options) => {
             format: null,
             name,
             notes: '',
+            picture: null,
             primer: deck?.primer ?? '',
             sections: withDefaultSections(
                 (deck?.sections ?? []).map((section) => {

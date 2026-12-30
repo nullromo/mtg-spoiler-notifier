@@ -20,6 +20,7 @@ import type {
     VersionSummary,
 } from '../shared/types.ts';
 import { migrate } from '../server/database.ts';
+import { listDecks } from '../server/decks.ts';
 import type { Visitor } from './support.ts';
 import { content, createDatabase, startSite } from './support.ts';
 
@@ -391,10 +392,52 @@ describe('decks', async () => {
         assert.equal(profile.username, 'ana');
         assert.ok(!JSON.stringify(profile).includes('@example.com'));
         const deck = profile.decks.find((candidate) => {
-            return candidate.commander === 'Arixmethes';
+            return candidate.picture?.name === 'Arixmethes';
         });
-        assert.match(deck?.commanderImage ?? '', /Arixmethes/);
+        assert.match(deck?.picture?.image ?? '', /Arixmethes/);
         assert.deepEqual(deck?.cards, ['Arixmethes', 'Island']);
+    });
+
+    test('a deck is pictured by the card its owner picked', async () => {
+        const commander = [{ name: 'Arixmethes', quantity: 1 }];
+        const pictured = async (id: string) => {
+            const decks = await person.ok<DeckSummary[]>('GET', '/api/decks');
+            const deck = decks.find((candidate) => {
+                return candidate.id === id;
+            });
+            assert.ok(deck);
+            return deck.picture;
+        };
+        const plain = await create();
+        assert.equal(await pictured(plain), null);
+        const id = await create({ commander });
+        assert.equal((await pictured(id))?.name, 'Arixmethes');
+
+        // it does not have to be in the deck
+        await save(id, 1, { commander, picture: 'shark' });
+        const picked = await pictured(id);
+        assert.equal(picked?.name, 'Shark');
+        assert.match(picked.image ?? '', /Shark/);
+        const deck = await read(id);
+        assert.equal(deck.content.picture, 'Shark');
+        assert.ok(deck.cards.Shark);
+
+        // a page that does not know about pictures keeps the one that is there
+        const { picture, ...older } = content({ commander });
+        assert.equal(picture, null);
+        await person.ok('PUT', `/api/decks/${id}`, {
+            candidatesAdded: [],
+            candidatesRemoved: [],
+            content: older,
+            startedFrom: 2,
+            version: 2,
+        });
+        assert.equal((await pictured(id))?.name, 'Shark');
+
+        const wrong = await save(id, 3, { commander, picture: 'Nothing' });
+        assert.equal(wrong.status, 422);
+        await save(id, 3, { commander });
+        assert.equal((await pictured(id))?.name, 'Arixmethes');
     });
 
     test('only the cards in a deck change when it was updated', async () => {
@@ -445,6 +488,7 @@ describe('decks', async () => {
                 format: 'commander',
                 name: 'Other',
                 notes: 'Other',
+                picture: 'Shark',
                 primer: 'Other',
             }),
             false,
@@ -782,6 +826,43 @@ describe('decks from when every save was an update', async () => {
                 return savedAt(last);
             }),
         );
+    });
+});
+
+describe('decks from before they had pictures', async () => {
+    const database = await createDatabase('0010-when-cards-changed');
+
+    test('they have the picture of the commander', async () => {
+        await sql`
+            insert into users (email, username, password_hash, inbox_start)
+            values ('ana@example.com', 'ana', '', now())
+        `.execute(database);
+        const { picture, ...older } = content({
+            commander: [{ name: 'Shark', quantity: 1 }],
+        });
+        assert.equal(picture, null);
+        await sql`
+            insert into decks (id, user_id, content)
+            values ('deck', 1, ${JSON.stringify(older)})
+        `.execute(database);
+        await sql`
+            insert into versions (deck_id, number, content, size)
+            values ('deck', 1, ${JSON.stringify(older)}, 1)
+        `.execute(database);
+        await migrate(database);
+        const version = await database
+            .selectFrom('versions')
+            .select('content')
+            .executeTakeFirstOrThrow();
+        const deck = await database
+            .selectFrom('decks')
+            .select('content')
+            .executeTakeFirstOrThrow();
+        [deck, version].forEach((row) => {
+            assert.deepEqual(row.content, { ...older, picture: null });
+        });
+        const [listed] = await listDecks(database, 1);
+        assert.deepEqual(listed?.picture, { image: null, name: 'Shark' });
     });
 });
 
