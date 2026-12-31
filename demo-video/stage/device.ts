@@ -318,7 +318,7 @@ export const goToCard = (card: string) => {
     if (!isCardShown(card)) {
         all('button')
             .find((button) => {
-                return textOf(button) === 'Skip';
+                return button.getAttribute('aria-label') === card;
             })
             ?.click();
     }
