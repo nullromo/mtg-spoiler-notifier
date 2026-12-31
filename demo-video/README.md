@@ -36,7 +36,9 @@ same time.
   can draw any moment of the video. [render.ts](render.ts) goes through the
   moments, clicks where the cursor is, and takes a picture of each. Time only
   passes when a picture is taken, so a slow computer makes the same video. The
-  cards that fly into the phone are delivered to the site as they get there.
+  cards that fly into the phone are delivered to the site as they get there. A
+  rehearsal before the filming finds out where the site shows each of them, so
+  they always end up in the right place.
 - [soundtrack.py](soundtrack.py) makes the music and the effects, and mixes them
   with [narration/](narration).
 

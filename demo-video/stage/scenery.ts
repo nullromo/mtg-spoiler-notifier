@@ -80,11 +80,11 @@ export const addCard = (parent: Element, address: string) => {
     return card;
 };
 
+export const CARD = { height: 502, width: 360 };
+
 export type Place = {
     opacity?: number;
     scale: number;
-    // around the vertical axis, like the phone
-    sway?: number;
     turn: number;
     x: number;
     y: number;
@@ -94,7 +94,47 @@ export const place = (card: HTMLElement, at: Place) => {
     const opacity = at.opacity ?? 1;
     card.style.opacity = String(opacity);
     card.style.display = opacity <= 0 ? 'none' : '';
-    card.style.transform = `translate(${at.x - 180}px, ${at.y - 251}px) perspective(1800px) rotateY(${at.sway ?? 0}deg) rotate(${at.turn}deg) scale(${at.scale})`;
+    card.style.transform = `translate(${at.x - CARD.width / 2}px, ${at.y - CARD.height / 2}px) rotate(${at.turn}deg) scale(${at.scale})`;
+};
+
+export const centerOf = (cover: DOMMatrix) => {
+    const { w, x, y } = cover.transformPoint({
+        x: CARD.width / 2,
+        y: CARD.height / 2,
+    });
+    return { x: x / w, y: y / w };
+};
+
+// Puts a card exactly where something else is, and moves it away from there
+export const placeOver = (
+    card: HTMLElement,
+    cover: DOMMatrix,
+    away: {
+        opacity?: number;
+        scale: number;
+        // from 0 to 1
+        shadow: number;
+        turn: number;
+        x: number;
+        y: number;
+    },
+) => {
+    const center = centerOf(cover);
+    card.style.boxShadow = `0 26px 60px rgb(0 0 0 / ${away.shadow * 60}%)`;
+    card.style.display = '';
+    card.style.opacity = String(away.opacity ?? 1);
+    card.style.transformOrigin = '0 0';
+    card.style.transform = new DOMMatrix()
+        .translate(center.x + away.x, center.y + away.y)
+        .rotate(away.turn)
+        .scale(away.scale)
+        .translate(-center.x, -center.y)
+        .multiply(cover)
+        .toString();
+};
+
+export const hide = (card: HTMLElement) => {
+    card.style.display = 'none';
 };
 
 // --- the background ---

@@ -98,6 +98,8 @@ export type Shot = ShotBase &
               // when each new card gets to the phone, which shows it from then
               // on
               arrivals: Array<{ at: number; card: string }>;
+              // when the star is filed, and when its copies leave the phone
+              file: number;
               filed: number;
               flicks: Array<{ at: number; card: string }>;
               name: 'phone';
@@ -341,6 +343,7 @@ export const buildTimeline = (
                 place: 'left',
                 size: 92,
             },
+            file,
             filed,
             flicks,
             from,
@@ -348,7 +351,7 @@ export const buildTimeline = (
             site: {
                 camera: [
                     { at: from, ...wide },
-                    // the cards fly to where the phone is without the camera
+                    // it stays where it is until all of the cards are there
                     { at: full, ...wide },
                     { at: like.at + 0.2, x: 1010, y: 560, zoom: 1.14 },
                     { at: choose - 0.1, ...wide },

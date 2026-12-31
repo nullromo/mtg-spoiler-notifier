@@ -1,10 +1,13 @@
 // Draws any moment of the video. render.ts asks for one moment after another,
 // takes a picture of each, and passes the clicks on to the site
 import type { Point, Shot, Timeline } from '../timeline.ts';
+import type { Spot } from './device.ts';
 import {
     addDevice,
+    cardSpot,
     checkCard,
     comeBack,
+    coverSpot,
     drawCursor,
     goToCard,
     isLoaded,
@@ -24,13 +27,17 @@ import {
     speedUp,
 } from './motion.ts';
 import {
+    CARD,
     addCard,
+    centerOf,
     drawBackground,
     drawCaptions,
     find,
+    hide,
     loadBackgrounds,
     loadPictures,
     place,
+    placeOver,
 } from './scenery.ts';
 
 type Draw = (time: number) => void;
@@ -129,24 +136,29 @@ const intro = (shot: ShotOf<'intro'>): Draw => {
 
 const PHONE = { x: 1335, y: 500 };
 
-// A card that is as large as the one on the phone, and in the same place. The
-// site moves it up when there is a message below it
-const ON_PHONE = { messageY: 495, scale: 1.12, y: 531 };
-
 // how long a new card takes to get to the phone
 const FLIGHT = 0.55;
 
-const phone = (shot: ShotOf<'phone'>): Draw => {
+// and how long it takes to fade once it is there
+const REST = 0.12;
+
+const phone = (shot: ShotOf<'phone'>, spots: Spot[]): Draw => {
     const random = createRandom(5);
     const front = find('#front');
-    const arrivals = shot.arrivals.map(({ at, card }, index) => {
-        return {
-            // from above or from the right, because the caption is at the left
-            angle: (index % 2 === 0 ? 4.5 : -0.5) + random() * 0.9,
-            at,
-            card: addCard(front, cardPicture(card)),
-            turn: (random() - 0.5) * 120,
-        };
+    const arrivals = shot.arrivals.flatMap(({ at, card }, index) => {
+        // from above or from the right, because the caption is at the left
+        const angle = (index % 2 === 0 ? 4.5 : -0.5) + random() * 0.9;
+        const turn = (random() - 0.5) * 120;
+        const spot = spots[index];
+        return spot === undefined
+            ? []
+            : {
+                  angle,
+                  at,
+                  card: addCard(front, cardPicture(card)),
+                  spot,
+                  turn,
+              };
     });
     const filed = [
         { turn: -26, x: -620 },
@@ -180,46 +192,59 @@ const phone = (shot: ShotOf<'phone'>): Draw => {
         find('.device').style.transform =
             `translate(${x}px, ${y}px) perspective(1800px) rotateY(${sway}deg) rotateZ(${turn}deg) scale(${1.13 + bump})`;
 
-        arrivals.forEach((arrival) => {
-            const { angle, at } = arrival;
+        arrivals.forEach(({ angle, at, card, spot, turn: start }) => {
             const done = part(time, at - FLIGHT, at);
+            if (done <= 0 || time >= at + REST) {
+                hide(card);
+                return;
+            }
             const near = done ** 2;
-            // the phone shows the same card by the time this one fades
-            const fade = part(time, at, at + 0.07);
-            place(arrival.card, {
-                opacity: done > 0 ? 1 - fade : 0,
-                scale: mix(1.35, ON_PHONE.scale, near),
-                sway: sway * near,
-                turn: mix(arrival.turn, 0, near),
-                x: mix(PHONE.x + Math.cos(angle) * 1250, PHONE.x, near),
-                y: mix(PHONE.y + Math.sin(angle) * 800, ON_PHONE.y, near),
+            const cover = coverSpot(spot, CARD);
+            const center = centerOf(cover);
+            placeOver(card, cover, {
+                scale: mix(1.2, 1, near),
+                // it is exactly over the site's picture, so only its shadow
+                // is seen to fade
+                opacity: 1 - part(time, at, at + REST),
+                shadow: 1,
+                turn: mix(start, 0, near),
+                x: mix(PHONE.x + Math.cos(angle) * 1250 - center.x, 0, near),
+                y: mix(PHONE.y + Math.sin(angle) * 800 - center.y, 0, near),
             });
         });
-        filed.forEach((copy) => {
-            const done = part(time, copy.at, copy.at + 0.89);
+
+        const spot = cardSpot();
+        const cover = spot && coverSpot(spot, CARD);
+        // the site shows the next card as soon as this one is filed or
+        // dismissed, so its copies are in front of that from then on
+        filed.forEach(({ at, card, turn: end, x: way }) => {
+            const done = part(time, at, at + 0.89);
+            if (cover === null || time < shot.file || done >= 1) {
+                hide(card);
+                return;
+            }
             const far = slowDown(done);
-            const seen = done > 0 && done < 1;
-            place(copy.card, {
-                opacity: seen ? 1 - part(done, 0.85, 1) : 0,
-                scale: mix(1.05, 0.5, far),
-                turn: mix(0, copy.turn, far),
-                x: PHONE.x + copy.x * far,
-                y: mix(PHONE.y, -330, glide(done) * 0.55 + far * 0.45),
+            placeOver(card, cover, {
+                scale: mix(1, 0.42, far),
+                shadow: part(done, 0, 0.1),
+                turn: mix(0, end, far),
+                x: way * far,
+                y: -900 * (glide(done) * 0.55 + far * 0.45),
             });
         });
-        flicks.forEach((flick) => {
-            const done = part(time, flick.at + 0.02, flick.at + 0.62);
+        flicks.forEach(({ at, card }) => {
+            const done = part(time, at, at + 0.62);
+            if (cover === null || time < at || done >= 1) {
+                hide(card);
+                return;
+            }
             const far = slowDown(done);
-            place(flick.card, {
-                opacity: done > 0 && done < 1 ? 1 : 0,
-                scale: ON_PHONE.scale,
+            placeOver(card, cover, {
+                scale: 1,
+                shadow: part(done, 0, 0.1),
                 turn: -64 * far,
-                x: mix(PHONE.x, 900, far),
-                y: mix(
-                    ON_PHONE.messageY,
-                    1500,
-                    speedUp(done) * 0.6 + done * 0.4,
-                ),
+                x: -435 * far,
+                y: 1050 * (speedUp(done) * 0.6 + done * 0.4),
             });
         });
     };
@@ -311,12 +336,12 @@ const outro = (shot: ShotOf<'outro'>): Draw => {
     };
 };
 
-const start = (shot: Shot): Draw => {
+const start = (shot: Shot, spots: Spot[]): Draw => {
     switch (shot.name) {
         case 'intro':
             return intro(shot);
         case 'phone':
-            return phone(shot);
+            return phone(shot, spots);
         case 'deck':
         case 'decks':
             return browser(shot);
@@ -346,6 +371,7 @@ const cardsOf = (shot: Shot): string[] => {
 };
 
 const stage = {
+    cardSpot,
     checkCard,
     comeBack,
     goToCard,
@@ -358,10 +384,12 @@ const stage = {
         }
         const { draw, shot } = current;
         drawBackground(shot, time);
+        if ('site' in shot) {
+            moveCamera(shot.site, time);
+        }
         draw(time);
         let cursor: Point | null = null;
         if ('site' in shot) {
-            moveCamera(shot.site, time);
             scrollSite(shot.site, time);
             cursor = drawCursor(shot.site, time);
             stepAnimations(time);
@@ -371,7 +399,8 @@ const stage = {
         return cursor;
     },
     current: null as { draw: Draw; shot: Shot } | null,
-    setUp: async (timeline: Timeline, name: Shot['name']) => {
+    // The spots are where the site is going to show each card that comes in
+    setUp: async (timeline: Timeline, name: Shot['name'], spots: Spot[]) => {
         const shot = timeline.shots.find((candidate) => {
             return candidate.name === name;
         });
@@ -393,7 +422,7 @@ const stage = {
         if ('site' in shot) {
             await addDevice(shot.site);
         }
-        stage.current = { draw: start(shot), shot };
+        stage.current = { draw: start(shot, spots), shot };
     },
 };
 

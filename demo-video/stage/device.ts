@@ -127,6 +127,41 @@ const locate = (target: Target): Point | null => {
     return heading && { x: heading.x + 110, y: heading.y + 120 };
 };
 
+// --- the card on the phone ---
+
+// on the screen of the phone, in the pixels of the site
+export type Spot = { height: number; width: number; x: number; y: number };
+
+// where the site shows a card, if it does
+export const cardSpot = (): Spot | null => {
+    const card = all('main img').find((image) => {
+        // pictures that only decorate something have no text
+        return image.getAttribute('alt') !== '';
+    });
+    if (card === undefined) {
+        return null;
+    }
+    const { height, width, x, y } = card.getBoundingClientRect();
+    return { height, width, x, y };
+};
+
+// Turns something of this size into something that covers a spot on the phone,
+// no matter how the phone is turned
+export const coverSpot = (
+    { height, width, x, y }: Spot,
+    size: { height: number; width: number },
+) => {
+    const device = find('.device');
+    const screen = find('.screen');
+    const across = device.offsetWidth / 2;
+    const down = device.offsetHeight / 2;
+    return new DOMMatrix(find('#world').style.transform)
+        .translate(across, down)
+        .multiply(new DOMMatrix(device.style.transform))
+        .translate(screen.offsetLeft + x - across, screen.offsetTop + y - down)
+        .scale(width / size.width, height / size.height);
+};
+
 let position: Point | null = null;
 let leg = { from: { x: 0, y: 0 }, index: -1, to: null as Point | null };
 

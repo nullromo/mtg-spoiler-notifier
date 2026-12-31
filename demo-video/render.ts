@@ -24,6 +24,7 @@ import {
 } from './host.ts';
 import type { Account, Scene } from './seed.ts';
 import { deliver, request, seed } from './seed.ts';
+import type { Spot } from './stage/device.ts';
 import type { Stage } from './stage/stage.ts';
 import type { Narration, Point, Shot, Timeline } from './timeline.ts';
 import { buildTimeline } from './timeline.ts';
@@ -134,15 +135,14 @@ const check = async (part: Part, site: Site, account: Account) => {
 
 declare const stage: Stage;
 
-const film = async (
+const openStage = async (
     browser: Browser,
     timeline: Timeline,
-    part: Part,
+    shot: Shot,
     site: Site,
     cookie: string | null,
-    stills: number[] | null,
+    spots: Spot[],
 ) => {
-    const { shot } = part;
     const filmed = 'site' in shot ? shot.site : null;
     const context = await browser.newContext({
         hasTouch: filmed?.device === 'phone',
@@ -195,10 +195,10 @@ const film = async (
         return 'stage' in window;
     });
     await page.evaluate(
-        async ([given, name]) => {
-            await stage.setUp(given, name);
+        async ([given, name, places]) => {
+            await stage.setUp(given, name, places);
         },
-        [timeline, shot.name] as const,
+        [timeline, shot.name, spots] as const,
     );
     await settle();
 
@@ -211,7 +211,6 @@ const film = async (
         }
         return cursor;
     };
-    const arrivals = shot.name === 'phone' ? [...shot.arrivals] : [];
     // brings a new card into the inbox, and shows it
     const receive = async (card: string) => {
         await deliver(site, card);
@@ -227,6 +226,66 @@ const film = async (
             stage.checkCard(name);
         }, card);
     };
+    const isWaiting = () => {
+        return waiting > 0;
+    };
+    return { context, draw, isWaiting, page, receive, settle };
+};
+
+// Finds out where the site shows each card that comes in, so that the cards can
+// fly there before it does. A card can move when the inbox gets another one
+const rehearse = async (
+    browser: Browser,
+    timeline: Timeline,
+    shot: Shot,
+    site: Site,
+    cookie: string,
+) => {
+    const { context, page, receive } = await openStage(
+        browser,
+        timeline,
+        shot,
+        site,
+        cookie,
+        [],
+    );
+    const spots: Spot[] = [];
+    for (const { card } of shot.name === 'phone' ? shot.arrivals : []) {
+        await receive(card);
+        const spot = await page.evaluate(() => {
+            return stage.cardSpot();
+        });
+        if (spot === null) {
+            throw new Error(
+                `The inbox has no picture of ${card}. Update cardSpot to match the site.`,
+            );
+        }
+        spots.push(spot);
+    }
+    await context.close();
+    return spots;
+};
+
+const film = async (
+    browser: Browser,
+    timeline: Timeline,
+    part: Part,
+    site: Site,
+    cookie: string | null,
+    spots: Spot[],
+    stills: number[] | null,
+) => {
+    const { shot } = part;
+    const filmed = 'site' in shot ? shot.site : null;
+    const { context, draw, isWaiting, page, receive, settle } = await openStage(
+        browser,
+        timeline,
+        shot,
+        site,
+        cookie,
+        spots,
+    );
+    const arrivals = shot.name === 'phone' ? [...shot.arrivals] : [];
     const presses = [...(filmed?.presses ?? [])];
     let mouse = { x: -1, y: -1 };
     // Moves on to a moment, and does what the hand does there
@@ -277,7 +336,7 @@ const film = async (
         if (mice && hushed) {
             await moveMouse(OFF_SITE);
         }
-        if (acted || waiting > 0) {
+        if (acted || isWaiting()) {
             await settle();
         }
         if (acted) {
@@ -437,38 +496,75 @@ const main = async () => {
             `The site is ready. Filming ${timeline.length} seconds in ${parts.length} parts.`,
         );
 
-        const filmPart = async (part: Part) => {
+        // gives a browser and a separate copy of the site to something that
+        // changes what is in it
+        const onSite = async <T>(
+            name: string,
+            shot: Shot,
+            action: (
+                browser: Browser,
+                site: Site,
+                account: Account | undefined,
+            ) => Promise<T>,
+        ) => {
             const account =
-                'site' in part.shot
-                    ? accounts.get(part.shot.site.scene)
-                    : undefined;
-            // every part changes a separate copy
+                'site' in shot ? accounts.get(shot.site.scene) : undefined;
             const site = await startSite(
                 account === undefined
                     ? empty
                     : await createDatabase(
                           postgres.url,
-                          `demo_part_${part.index}`,
+                          name,
                           account.database,
                       ),
             );
             const browser = await chromium.launch();
             try {
-                await film(
-                    browser,
-                    timeline,
-                    part,
-                    site,
-                    account?.cookie ?? null,
-                    stills,
-                );
-                if (account !== undefined && isLast(part)) {
-                    await check(part, site, account);
-                }
+                return await action(browser, site, account);
             } finally {
                 await browser.close();
                 await site.stop();
             }
+        };
+        const phone = parts.find(({ shot }) => {
+            return shot.name === 'phone';
+        })?.shot;
+        const spots =
+            phone === undefined
+                ? []
+                : await onSite(
+                      'demo_rehearsal',
+                      phone,
+                      async (browser, site, account) => {
+                          return rehearse(
+                              browser,
+                              timeline,
+                              phone,
+                              site,
+                              account?.cookie ?? '',
+                          );
+                      },
+                  );
+
+        const filmPart = async (part: Part) => {
+            await onSite(
+                `demo_part_${part.index}`,
+                part.shot,
+                async (browser, site, account) => {
+                    await film(
+                        browser,
+                        timeline,
+                        part,
+                        site,
+                        account?.cookie ?? null,
+                        spots,
+                        stills,
+                    );
+                    if (account !== undefined && isLast(part)) {
+                        await check(part, site, account);
+                    }
+                },
+            );
             log(`Filmed ${part.from.toFixed(1)} to ${part.to.toFixed(1)}.`);
         };
         // The parts later in a shot take longer, because of the way there
