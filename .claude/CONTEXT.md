@@ -120,7 +120,7 @@ filed or dismissed, and either one removes it from the inbox.
 _Avoid_: Triage, process, read
 
 **Skip**:
-To go on to the next card without a review. The card stays where it is in the
+To go on to another card without a review. The card stays where it is in the
 inbox.
 _Avoid_: Snooze, archive, save
 

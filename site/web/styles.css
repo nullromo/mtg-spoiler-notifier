@@ -646,6 +646,9 @@ nav .nav-end {
 /* the inbox: the card and both buttons fit on the screen without scrolling */
 
 .review {
+    /* how tall everything is that is below the tabs and is not the card */
+    --rest: 196px;
+
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -664,10 +667,54 @@ nav .nav-end {
     min-height: 0;
 }
 
-/* everything else below the tabs is 197px tall, with room for a message */
-.review-card .card-image {
-    width: min(100%, calc((100svh - var(--above) - 197px) * 672 / 936));
+.review:has(> .error) {
+    --rest: 260px;
+}
+
+/* fingers can push the card sideways as far as the edges of the screen */
+.swipe {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: clip;
+    touch-action: pan-y pinch-zoom;
+}
+
+.swipe > .card-image {
+    width: min(100%, calc((100svh - var(--above) - var(--rest)) * 672 / 936));
     margin: auto;
+    translate: var(--pushed, 0);
+    transition: translate 160ms ease-out;
+}
+
+.swipe[data-held] > .card-image {
+    transition: none;
+}
+
+.swipe[data-from='next'] {
+    --side: 70%;
+}
+
+.swipe[data-from='previous'] {
+    --side: -70%;
+}
+
+.swipe[data-from] > .card-image {
+    animation: slide 180ms ease-out;
+}
+
+@keyframes slide {
+    from {
+        translate: var(--side);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .swipe[data-from] > .card-image {
+        animation: none;
+    }
 }
 
 .review-card .card-text {
@@ -676,15 +723,44 @@ nav .nav-end {
 
 .review-about {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 10px 12px;
     font-size: 15px;
 }
 
-.review-messages {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+.review-set {
+    flex: 1;
+}
+
+.review-about .toast {
+    flex: 1 0 100%;
+}
+
+.scryfall {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 8px;
+    background: linear-gradient(#6f3d75, #4e737f);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.scryfall:hover {
+    filter: brightness(1.12);
+}
+
+.scryfall img {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
 }
 
 .review-actions {
@@ -746,6 +822,67 @@ nav .nav-end {
 .inbox-list button[aria-current='true'] {
     background: var(--picked);
     font-weight: 700;
+}
+
+/* the row of tiny cards that takes the place of the list on phones */
+
+.inbox-strip {
+    --before: 0px;
+    --after: 0px;
+
+    position: relative;
+    display: none;
+    flex: none;
+    gap: 8px;
+    margin: 0 -16px;
+    padding: 3px 16px;
+    overflow-x: auto;
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000000 var(--before),
+        #000000 calc(100% - var(--after)),
+        transparent
+    );
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+
+.inbox-strip[data-before] {
+    --before: 56px;
+}
+
+.inbox-strip[data-after] {
+    --after: 56px;
+}
+
+/* a few cards are in the middle */
+.inbox-strip li:first-child {
+    margin-left: auto;
+}
+
+.inbox-strip li:last-child {
+    margin-right: auto;
+}
+
+.inbox-strip button {
+    display: block;
+    width: 46px;
+    height: 64px;
+    border-radius: 4px;
+    background: var(--line);
+    font-size: 9px;
+    line-height: 1.1;
+    overflow: hidden;
+}
+
+.inbox-strip button[aria-current='true'] {
+    outline: 3px solid var(--accent);
+}
+
+.inbox-strip img {
+    width: 100%;
+    height: 100%;
 }
 
 /* spam */
@@ -2298,6 +2435,43 @@ a.choice.active {
         display: none;
     }
 
+    /* what was just done takes the place of the name of the set */
+    .review {
+        --rest: 142px;
+    }
+
+    .review:has(> .error) {
+        --rest: 206px;
+    }
+
+    .review-about {
+        flex-wrap: nowrap;
+    }
+
+    .review-about .toast {
+        flex: 1;
+        min-width: 0;
+        order: -1;
+        min-height: 36px;
+        padding: 0 2px 0 12px;
+        border-radius: 8px;
+    }
+
+    .review-about .toast span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .review-about .toast button {
+        min-height: 36px;
+        padding: 0 10px;
+    }
+
+    .review-set:has(~ .toast) {
+        display: none;
+    }
+
     h1 {
         font-size: 28px;
     }
@@ -2397,5 +2571,20 @@ a.choice.active {
 
     .deck-body {
         scroll-margin-top: 57px;
+    }
+}
+
+/* a phone that is upright has space for the row of cards */
+@media (max-width: 760px) and (min-height: 480px) {
+    .inbox-strip {
+        display: flex;
+    }
+
+    .review:has(> .inbox-strip) {
+        --rest: 224px;
+    }
+
+    .review:has(> .inbox-strip):has(> .error) {
+        --rest: 288px;
     }
 }

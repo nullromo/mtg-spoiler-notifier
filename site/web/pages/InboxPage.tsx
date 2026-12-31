@@ -18,7 +18,10 @@ import { CardImage, imageURL } from '../parts/card.tsx';
 import { DeckPicker } from '../parts/DeckPicker.tsx';
 import { ErrorText, Loading, Toast } from '../parts/feedback.tsx';
 import { InboxList } from '../parts/InboxList.tsx';
-import { cardBelow, nextAfter, putBack, without } from './inbox.ts';
+import { InboxStrip } from '../parts/InboxStrip.tsx';
+import { ScryfallLink } from '../parts/ScryfallLink.tsx';
+import { Swipe } from '../parts/Swipe.tsx';
+import { cardAbove, cardBelow, nextAfter, putBack, without } from './inbox.ts';
 
 export const InboxPage = () => {
     useTitle('Inbox');
@@ -41,6 +44,8 @@ export const InboxPage = () => {
     // The card to show, by name. Without one that is in the inbox, the first
     // card is shown
     const [chosen, setChosen] = useState<string | null>(null);
+    // the side that this card was swiped in from
+    const [from, setFrom] = useState<'next' | 'previous' | null>(null);
     // The latest dismissal, until the server answers. Undoing waits for it,
     // because the server could otherwise see the two in the wrong order
     const dismissing = useRef<Promise<void>>(Promise.resolve());
@@ -51,6 +56,8 @@ export const InboxPage = () => {
             return other.name === chosen;
         }) ?? cards[0];
     const next = card === undefined ? null : nextAfter(cards, card.name);
+    const above = card === undefined ? null : cardAbove(cards, card.name);
+    const below = card === undefined ? null : cardBelow(cards, card.name);
     const upcoming = next?.front ?? null;
     useEffect(() => {
         if (upcoming !== null) {
@@ -63,11 +70,16 @@ export const InboxPage = () => {
         return <Loading error={inbox.error} />;
     }
 
+    const show = (name: string | null, side: typeof from = null) => {
+        setChosen(name);
+        setFrom(side);
+    };
+
     const returnCard = (returned: InboxCard, below: string | null) => {
         inbox.update((current) => {
             return putBack(current, returned, below);
         });
-        setChosen(returned.name);
+        show(returned.name);
     };
 
     // The next card shows right away. If the server does not answer that the
@@ -78,7 +90,7 @@ export const InboxPage = () => {
         inbox.update((current) => {
             return without(current, dismissed.name);
         });
-        setChosen(next?.name ?? null);
+        show(next?.name ?? null);
         setLast({
             action: 'dismiss',
             below,
@@ -134,7 +146,7 @@ export const InboxPage = () => {
             return without(current, filed.name);
         });
         if (filed.name === card?.name) {
-            setChosen(next?.name ?? null);
+            show(next?.name ?? null);
         }
         setPicked(null);
         setError(null);
@@ -152,15 +164,24 @@ export const InboxPage = () => {
         await decks.reload();
     };
 
+    const done = last !== null && (
+        <Toast
+            onUndo={() => {
+                void undo(last);
+            }}
+            text={last.text}
+        />
+    );
+    const choose = (jumped: InboxCard) => {
+        show(jumped.name);
+    };
     return (
         <div className='inbox'>
             {cards.length > 0 && (
                 <InboxList
                     cards={cards}
                     current={card?.name ?? null}
-                    onChoose={(jumped) => {
-                        setChosen(jumped.name);
-                    }}
+                    onChoose={choose}
                 />
             )}
             <main className='review'>
@@ -170,36 +191,47 @@ export const InboxPage = () => {
                         <p className='muted'>
                             You have reviewed everything in your inbox.
                         </p>
+                        {done}
                     </div>
                 ) : (
                     <div className='review-card' key={card.name}>
-                        <CardImage card={card} size='display' />
-                        <div className='review-about muted'>
-                            <span>{card.set}</span>
-                            <span>
-                                {card.gone && 'No longer on Scryfall. '}
-                                <a
-                                    href={card.url}
-                                    rel='noreferrer'
-                                    target='_blank'
-                                >
-                                    Scryfall
-                                </a>
+                        <Swipe
+                            from={from}
+                            onNext={
+                                below === null
+                                    ? null
+                                    : () => {
+                                          show(below.name, 'next');
+                                      }
+                            }
+                            onPrevious={
+                                above === null
+                                    ? null
+                                    : () => {
+                                          show(above.name, 'previous');
+                                      }
+                            }
+                        >
+                            <CardImage card={card} size='display' />
+                        </Swipe>
+                        <div className='review-about'>
+                            <span className='review-set muted'>
+                                {card.set}
+                                {card.gone && ' (no longer on Scryfall)'}
                             </span>
+                            <ScryfallLink url={card.url} />
+                            {done}
                         </div>
                     </div>
                 )}
-                <div className='review-messages'>
-                    <ErrorText>{error}</ErrorText>
-                    {last !== null && (
-                        <Toast
-                            onUndo={() => {
-                                void undo(last);
-                            }}
-                            text={last.text}
-                        />
-                    )}
-                </div>
+                <ErrorText>{error}</ErrorText>
+                {cards.length > 1 && (
+                    <InboxStrip
+                        cards={cards}
+                        current={card?.name ?? null}
+                        onChoose={choose}
+                    />
+                )}
                 {card !== undefined && (
                     <div className='review-actions'>
                         <button
@@ -210,16 +242,6 @@ export const InboxPage = () => {
                             type='button'
                         >
                             Dismiss
-                        </button>
-                        <button
-                            className='outline big'
-                            disabled={next === null}
-                            onClick={() => {
-                                setChosen(next?.name ?? null);
-                            }}
-                            type='button'
-                        >
-                            Skip
                         </button>
                         <button
                             className='primary big'

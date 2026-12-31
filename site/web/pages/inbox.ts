@@ -19,7 +19,11 @@ export const cardBelow = (cards: InboxCard[], name: string) => {
     return index === -1 ? null : (cards[index + 1] ?? null);
 };
 
-// The card to show after this one. The first card comes after the last one
+export const cardAbove = (cards: InboxCard[], name: string) => {
+    return cards[indexOf(cards, name) - 1] ?? null;
+};
+
+// The card to show after this one has been reviewed. The first card comes after the last one
 export const nextAfter = (cards: InboxCard[], name: string) => {
     return cardBelow(cards, name) ?? without(cards, name)[0] ?? null;
 };
