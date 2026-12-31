@@ -15,7 +15,7 @@ import { Readable } from 'node:stream';
 import type { ReadableStream } from 'node:stream/web';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import { readCatalog } from '../site/server/cards.ts';
+import { readCatalog } from '../site/server/catalog.ts';
 import { fits } from '../site/shared/decks.ts';
 import type { Color } from '../site/shared/types.ts';
 import type { Picks, ShownCard } from './data/decks.ts';

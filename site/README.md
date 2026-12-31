@@ -12,10 +12,13 @@ candidates, and edits the decks here too. The words are defined in
 - The notifier sends each new card to `POST /api/deliveries`, with
   `DELIVERY_TOKEN` as the bearer token. The site is a destination in the
   notifier's ledger, so cards wait there while the site is down.
-- Once a day the server reads Scryfall's list of every card, for searching and
-  for card details. Card names that leave the list are kept and marked, because
-  decks and inboxes can still contain them. This list does not put anything in
-  an inbox by itself, but people can add any card in it to theirs.
+- Once a day the server reads Scryfall's list of every printing of every card,
+  for searching and for card details. Card names that leave the list are kept
+  and marked, because decks and inboxes can still contain them. This list does
+  not put new cards in an inbox, but people can add any card in it to theirs.
+- The same list is where reprints come from: printings that the server has not
+  seen before, with art or a look that is new for their card. The notifier does
+  not know about them, so nobody gets them by e-mail or on Discord.
 - Pictures come straight from Scryfall's image server. Each card has one picture
   for the whole site, from its oldest ordinary printing. A Universes Beyond
   printing is used only for cards that have no other.

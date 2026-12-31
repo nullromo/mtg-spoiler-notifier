@@ -19,6 +19,7 @@ import { HistoryPage } from './pages/HistoryPage.tsx';
 import { InboxPage } from './pages/InboxPage.tsx';
 import { NewDeckPage } from './pages/NewDeckPage.tsx';
 import { ProfilePage } from './pages/ProfilePage.tsx';
+import { ReprintsPage } from './pages/ReprintsPage.tsx';
 import { SpamPage } from './pages/SpamPage.tsx';
 import { Badge } from './parts/Badge.tsx';
 import { CardPopup } from './parts/CardPopup.tsx';
@@ -82,7 +83,8 @@ const Menu = () => {
                     <>
                         <NavLink
                             className={({ isActive }) => {
-                                return isActive || pathname === '/spam'
+                                return isActive ||
+                                    ['/reprints', '/spam'].includes(pathname)
                                     ? 'active'
                                     : '';
                             }}
@@ -90,7 +92,12 @@ const Menu = () => {
                             to='/'
                         >
                             Inbox{' '}
-                            <Badge count={counts.inbox + counts.spam} waiting />
+                            <Badge
+                                count={
+                                    counts.inbox + counts.spam + counts.reprints
+                                }
+                                waiting
+                            />
                         </NavLink>
                         <NavLink to='/decks'>
                             Decks <Badge count={counts.decks} />
@@ -137,6 +144,7 @@ export const Pages = () => {
                     <Route element={<InboxTabs />}>
                         <Route element={<InboxPage />} path='/' />
                         <Route element={<SpamPage />} path='/spam' />
+                        <Route element={<ReprintsPage />} path='/reprints' />
                     </Route>
                     <Route element={<CardsPage />} path='/cards' />
                     <Route element={<DecksPage />} path='/decks' />

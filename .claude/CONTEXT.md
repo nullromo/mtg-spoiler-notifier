@@ -109,6 +109,20 @@ and promos that have the same card on both sides. Only a kind that can be
 recognized with certainty goes here; anything doubtful goes to the inbox.
 _Avoid_: Filtered, hidden, set aside, junk
 
+**Printing**:
+One version of a card, with its art, its border, and its frame. Most cards have
+several, and Scryfall gives each of them an id. The notifier does not know about
+printings, because all of them share one card name.
+_Avoid_: Version, edition, variant
+
+**Reprints**:
+The third inbox, holding printings of cards that existed before, when they have
+art, a border, or a frame that the card did not have yet. The site finds them by
+itself, so they are not deliveries, and no other destination gets them. A
+printing that only repeats what the card had is not here, and neither are the
+other printings of a card that is new.
+_Avoid_: Variants, treatments, alternate art
+
 **Placeholder**:
 A card name that is entirely in quotation marks, given to a preview until its
 real name is known. The real name arrives later as a different card.

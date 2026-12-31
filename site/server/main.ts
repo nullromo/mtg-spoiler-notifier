@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { createApp } from './app.ts';
-import { catalogIsStale, refreshCatalog } from './cards.ts';
+import { refreshCatalog } from './catalog.ts';
 import { readConfig } from './config.ts';
 import { connect, migrate } from './database.ts';
 import { createMailer } from './mail.ts';
@@ -32,10 +32,10 @@ const server = app.listen(config.port, (error) => {
 // the next hour tries again
 const housekeeping = async () => {
     await accounts.removeExpired(new Date());
-    if (await catalogIsStale(database, new Date())) {
-        const { count, unreadable } = await refreshCatalog(database);
+    const read = await refreshCatalog(database);
+    if (read !== null) {
         console.log(
-            `Read ${count} cards from Scryfall. ${unreadable} could not be read.`,
+            `Read ${read.count} cards from Scryfall, with ${read.reprints} new reprints. ${read.unreadable} could not be read.`,
         );
     }
 };

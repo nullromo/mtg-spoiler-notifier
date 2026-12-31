@@ -1,6 +1,6 @@
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';
-import type { Box, InboxCard } from '../shared/types.ts';
+import type { Added, Box, InboxCard } from '../shared/types.ts';
 import type { UserRow } from './accounts.ts';
 import type { ScryfallCard } from './cards.ts';
 import { catalogTime, saveCards, spamReason, toCard, toRow } from './cards.ts';
@@ -64,18 +64,37 @@ export const listBox = async (
 ): Promise<InboxCard[]> => {
     const catalogAt = await catalogTime(database);
     const rows = await waiting(database, user)
+        .leftJoin('reprints', 'reprints.id', 'reviews.reprint_id')
         .selectAll('cards')
-        .select('arrivals.spam_reason')
+        .select([
+            'arrivals.spam_reason',
+            'reprints.back as reprint_back',
+            'reprints.front as reprint_front',
+            'reprints.set_name as reprint_set',
+            'reprints.url as reprint_url',
+        ])
         .where(inSpam, '=', box === 'spam')
         .orderBy(sql`coalesce(reviews.added_at, arrivals.arrived_at)`)
         .orderBy('cards.name')
         .execute();
     return rows.map((row) => {
-        return { ...toCard(row, catalogAt), spamReason: row.spam_reason };
+        const card = toCard(row, catalogAt);
+        return {
+            ...card,
+            ...(row.reprint_url === null
+                ? {}
+                : {
+                      back: row.reprint_back,
+                      front: row.reprint_front,
+                      set: row.reprint_set ?? card.set,
+                      url: row.reprint_url,
+                  }),
+            spamReason: row.spam_reason,
+        };
     });
 };
 
-// what the menu shows
+// what the menu shows, apart from the reprints
 export const countAll = async (database: Database, user: UserRow) => {
     const row = await waiting(database, user)
         .select([
@@ -241,8 +260,88 @@ export const moveToInbox = async (
         .execute();
 };
 
-// Puts any card in the inbox, after the ones that are there. One that has been
-// reviewed comes back, and stays a candidate in the decks it was filed under
+// Puts cards in the inbox, after the ones that are there. The ones that have
+// been reviewed come back, and stay candidates in the decks they were filed
+// under. Each can have a reprint, whose picture is then shown in the inbox.
+// Returns the cards that were not in the inbox yet
+export const putInInbox = async (
+    transaction: Transaction<Tables>,
+    user: UserRow,
+    reprints: ReadonlyMap<string, string | null>,
+): Promise<Added[]> => {
+    const names = inOrder([...reprints.keys()]);
+    const there = await waiting(transaction, user)
+        .select('cards.name')
+        .where('cards.name', '=', sql<string>`any(${names})`)
+        .where(inSpam, '=', false)
+        .execute();
+    const waitingNames = new Set(
+        there.map((card) => {
+            return card.name;
+        }),
+    );
+    const missing = names.filter((name) => {
+        return !waitingNames.has(name);
+    });
+    if (missing.length === 0) {
+        return [];
+    }
+    const before = await transaction
+        .selectFrom('reviews')
+        .select(['card_name', 'outcome'])
+        .where('user_id', '=', user.id)
+        .where('card_name', '=', sql<string>`any(${missing})`)
+        .execute();
+    const outcomes = new Map(
+        before.map((review) => {
+            return [review.card_name, review.outcome];
+        }),
+    );
+    await transaction
+        .insertInto('reviews')
+        .values(
+            missing.map((name) => {
+                return {
+                    added_at: sql<Date>`clock_timestamp()`,
+                    card_name: name,
+                    moved: true,
+                    outcome: null,
+                    reprint_id: reprints.get(name) ?? null,
+                    user_id: user.id,
+                };
+            }),
+        )
+        .onConflict((conflict) => {
+            return conflict
+                .columns(['user_id', 'card_name'])
+                .doUpdateSet((eb) => {
+                    return {
+                        added_at: eb.ref('excluded.added_at'),
+                        moved: true,
+                        outcome: null,
+                        reprint_id: eb.ref('excluded.reprint_id'),
+                    };
+                });
+        })
+        .execute();
+    const { count } = await transaction
+        .selectFrom('reviews')
+        .select(sql<number>`count(*)::int`.as('count'))
+        .where('user_id', '=', user.id)
+        .where('added_at', 'is not', null)
+        .where('outcome', 'is', null)
+        .executeTakeFirstOrThrow();
+    if (count > MOST_ADDED) {
+        throw new HTTPError(
+            409,
+            `At most ${MOST_ADDED} cards can be added to an inbox. Review some of them first.`,
+        );
+    }
+    return missing.map((name) => {
+        return { name, outcome: outcomes.get(name) ?? null };
+    });
+};
+
 export const addToInbox = async (
     database: Database,
     user: UserRow,
@@ -257,41 +356,7 @@ export const addToInbox = async (
         if (card === undefined) {
             throw new HTTPError(404, 'That card does not exist.');
         }
-        const there = await waiting(transaction, user)
-            .select('cards.name')
-            .where('cards.name', '=', name)
-            .where(inSpam, '=', false)
-            .executeTakeFirst();
-        if (there !== undefined) {
-            return;
-        }
-        const added = {
-            added_at: sql<Date>`clock_timestamp()`,
-            moved: true,
-            outcome: null,
-        };
-        await transaction
-            .insertInto('reviews')
-            .values({ ...added, card_name: name, user_id: user.id })
-            .onConflict((conflict) => {
-                return conflict
-                    .columns(['user_id', 'card_name'])
-                    .doUpdateSet(added);
-            })
-            .execute();
-        const { count } = await transaction
-            .selectFrom('reviews')
-            .select(sql<number>`count(*)::int`.as('count'))
-            .where('user_id', '=', user.id)
-            .where('added_at', 'is not', null)
-            .where('outcome', 'is', null)
-            .executeTakeFirstOrThrow();
-        if (count > MOST_ADDED) {
-            throw new HTTPError(
-                409,
-                `At most ${MOST_ADDED} cards can be added to an inbox. Review some of them first.`,
-            );
-        }
+        await putInInbox(transaction, user, new Map([[name, null]]));
     });
 };
 

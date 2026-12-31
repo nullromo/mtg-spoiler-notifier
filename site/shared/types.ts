@@ -29,6 +29,13 @@ export type InboxCard = Card & { spamReason: string | null };
 
 export type Box = 'inbox' | 'spam';
 
+// a card with the pictures, the set, and the page of one of its printings
+export type Reprint = Card & {
+    // the printing's
+    id: string;
+    reason: string;
+};
+
 export type DeckCard = { name: string; quantity: number };
 
 export type Section = {
@@ -92,15 +99,20 @@ export type VersionSummary = { number: number; savedAt: string; size: number };
 export type User = { email: string; inboxStart: string; username: string };
 
 export type Session = {
-    counts: Record<Box | 'decks', number>;
+    counts: Record<Box | 'decks' | 'reprints', number>;
     user: User | null;
 };
 
 export type Dismissed = {
-    // cards that were reviewed on another device in the meantime are left out
+    // what was reviewed on another device in the meantime is left out
     dismissed: string[];
     session: Session;
 };
+
+// A card that was put in the inbox, and how its last review ended if it had one
+export type Added = { name: string; outcome: 'dismissed' | 'filed' | null };
+
+export type Moved = { added: Added[]; session: Session };
 
 export type Filed = {
     // the decks where the card was not a candidate before

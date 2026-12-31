@@ -67,6 +67,30 @@ export type Tables = {
         purpose: 'confirm' | 'reset';
         token_hash: string;
     };
+    // every printing of every card that the site has seen in Scryfall's file, by
+    // Scryfall's id. The ones that are not here are new
+    printings: { id: string };
+    // the reprints that a user has dismissed or moved to the inbox
+    reprint_reviews: {
+        reprint_id: string;
+        reviewed_at: Generated<Date>;
+        user_id: number;
+    };
+    // printings of cards that existed before, with art or a look that their
+    // card did not have
+    reprints: {
+        // null for the ones from before the site looked for reprints
+        arrived_at: Date | null;
+        back: string | null;
+        card_name: string;
+        front: string | null;
+        id: string;
+        reason: string;
+        // in the form 2026-12-31, which sorts by time
+        released_at: string;
+        set_name: string;
+        url: string;
+    };
     reviews: {
         // when the user put the card in the inbox to look at it later, which
         // can be any card. Null for cards that are only there because they
@@ -77,6 +101,8 @@ export type Tables = {
         moved: Generated<boolean>;
         // null while the card is still waiting for a review
         outcome: 'dismissed' | 'filed' | null;
+        // the reprint whose picture the inbox shows, or null for the usual one
+        reprint_id: string | null;
         reviewed_at: Generated<Date>;
         user_id: number;
     };
@@ -85,6 +111,8 @@ export type Tables = {
     users: {
         created_at: Generated<Date>;
         email: string;
+        // to be shown the reprints from before the site looked for them
+        has_first_reprints: Generated<boolean>;
         id: Generated<number>;
         inbox_start: Date;
         password_hash: string;
@@ -450,6 +478,45 @@ const migrations = {
                 update arrivals set spam_reason = 'Same card on both sides'
                 where spam_reason is null and card_name ~ ${'^(.+) // \\1$'}
             `.execute(database);
+        },
+    },
+    '0015-reprints': {
+        up: async (database: Kysely<unknown>) => {
+            await sql
+                .raw(
+                    `
+                    create table printings (id text primary key);
+                    create table reprints (
+                        id text primary key references printings,
+                        card_name text not null references cards,
+                        front text,
+                        back text,
+                        set_name text not null,
+                        url text not null,
+                        reason text not null,
+                        released_at text not null,
+                        arrived_at timestamptz
+                    );
+                    create table reprint_reviews (
+                        user_id integer not null
+                            references users on delete cascade,
+                        reprint_id text not null references reprints,
+                        reviewed_at timestamptz not null default now(),
+                        primary key (user_id, reprint_id)
+                    );
+                    alter table reviews
+                        add column reprint_id text references reprints;
+                    -- the first account belongs to the owner of the site, who
+                    -- is the only one that asked for them
+                    alter table users add column
+                        has_first_reprints boolean not null default false;
+                    update users set has_first_reprints = true
+                    where id = (select min(id) from users);
+                    -- all printings have to be read
+                    delete from settings where key = 'catalog_refreshed_at';
+                `,
+                )
+                .execute(database);
         },
     },
 };

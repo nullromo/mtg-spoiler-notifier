@@ -42,6 +42,14 @@ import {
 } from './http.ts';
 import type { SendMail } from './mail.ts';
 import {
+    MOST_REPRINTS,
+    countReprints,
+    dismissReprints,
+    listReprints,
+    moveReprints,
+    undoReprints,
+} from './reprints.ts';
+import {
     addToInbox,
     countAll,
     dismissCards,
@@ -82,6 +90,7 @@ const names = anyNames.min(1);
 const anyDeckIDs = z.array(z.string().max(50)).max(1000);
 const deckIDs = anyDeckIDs.min(1);
 const box = z.enum(['inbox', 'spam']);
+const reprintIDs = z.array(z.string().min(1).max(50)).min(1).max(MOST_REPRINTS);
 const token = z.string().min(1).max(200);
 
 const readCookie = (request: Request, name: string) => {
@@ -231,9 +240,15 @@ export const createApp = ({
     };
     const session = async (user: UserRow | null): Promise<Session> => {
         return user === null
-            ? { counts: { decks: 0, inbox: 0, spam: 0 }, user: null }
+            ? {
+                  counts: { decks: 0, inbox: 0, reprints: 0, spam: 0 },
+                  user: null,
+              }
             : {
-                  counts: await countAll(database, user),
+                  counts: {
+                      ...(await countAll(database, user)),
+                      reprints: await countReprints(database, user),
+                  },
                   user: {
                       email: user.email,
                       inboxStart: user.inbox_start.toISOString(),
@@ -420,6 +435,43 @@ export const createApp = ({
             request,
         );
         await undoReviews(database, user, body);
+        response.json(await session(user));
+    });
+    api.get('/reprints', async (request, response) => {
+        const user = await requireUser(request);
+        await sendLarge(response, async () => {
+            return listReprints(database, user);
+        });
+    });
+    api.post('/reprints/dismiss', async (request, response) => {
+        const user = await requireUser(request);
+        const body = readBody(z.object({ ids: reprintIDs }), request);
+        const dismissed = await dismissReprints(database, user, body.ids);
+        response.json({ dismissed, session: await session(user) });
+    });
+    api.post('/reprints/move', async (request, response) => {
+        const user = await requireUser(request);
+        const body = readBody(z.object({ ids: reprintIDs }), request);
+        const added = await moveReprints(database, user, body.ids);
+        response.json({ added, session: await session(user) });
+    });
+    api.post('/reprints/undo', async (request, response) => {
+        const user = await requireUser(request);
+        const body = readBody(
+            z.object({
+                added: z
+                    .array(
+                        z.object({
+                            name: z.string().min(1).max(300),
+                            outcome: z.enum(['dismissed', 'filed']).nullable(),
+                        }),
+                    )
+                    .max(MOST_REPRINTS),
+                ids: reprintIDs,
+            }),
+            request,
+        );
+        await undoReprints(database, user, body.ids, body.added);
         response.json(await session(user));
     });
 

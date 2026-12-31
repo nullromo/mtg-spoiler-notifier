@@ -111,7 +111,7 @@ describe('reviewing', async () => {
         assert.deepEqual(await box(person), ['Alpha', 'Beta']);
         assert.deepEqual(await box(person, 'spam'), ['"Gamma"', '"Delta"']);
         const { counts } = await person.ok<Session>('GET', '/api/session');
-        assert.deepEqual(counts, { decks: 0, inbox: 2, spam: 2 });
+        assert.deepEqual(counts, { decks: 0, inbox: 2, reprints: 0, spam: 2 });
     });
 
     test('dismissing can be undone', async () => {
@@ -276,7 +276,12 @@ describe('adding cards to the inbox', async () => {
 
     test('a card that was dismissed comes back after the others', async () => {
         await dismiss(person, ['Alpha']);
-        assert.deepEqual(await add('Alpha'), { decks: 0, inbox: 2, spam: 1 });
+        assert.deepEqual(await add('Alpha'), {
+            decks: 0,
+            inbox: 2,
+            reprints: 0,
+            spam: 1,
+        });
         assert.deepEqual(await box(person), ['Beta', 'Alpha']);
     });
 

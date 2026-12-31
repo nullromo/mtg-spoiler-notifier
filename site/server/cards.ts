@@ -1,20 +1,17 @@
-import { Readable } from 'node:stream';
-import type { ReadableStream } from 'node:stream/web';
-import { createInterface } from 'node:readline';
-import { createGunzip } from 'node:zlib';
 import type { Insertable, Selectable } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { editDistance, normalizeName } from '../shared/cardNames.ts';
 import type { Card, MatchResult } from '../shared/types.ts';
 import { COLORS } from '../shared/types.ts';
-import type { AnyDatabase, Database, Tables } from './database.ts';
+import type { AnyDatabase, Tables } from './database.ts';
 
 type CardRow = Selectable<Tables['cards']>;
 
 const imagesSchema = z.object({ grid: z.string() }).optional();
 
 const faceSchema = z.object({
+    illustration_id: z.string().optional(),
     image_uris: imagesSchema,
     mana_cost: z.string().optional(),
     name: z.string(),
@@ -31,41 +28,47 @@ export const scryfallCardSchema = z.object({
     collector_number: z.string().optional(),
     color_identity: z.array(z.enum(COLORS)),
     digital: z.boolean().optional(),
+    frame: z.string().optional(),
     frame_effects: z.array(z.string()).optional(),
+    full_art: z.boolean().optional(),
+    id: z.string().optional(),
+    illustration_id: z.string().optional(),
     image_status: z.string().optional(),
     image_uris: imagesSchema,
     lang: z.string().optional(),
     layout: z.string(),
-    legalities: z.record(z.string(), z.string()).optional(),
+    // only the formats that ban the card, because the site keeps many cards in
+    // memory while it reads the daily file
+    legalities: z
+        .record(z.string(), z.string())
+        .transform((legalities) => {
+            return Object.fromEntries(
+                Object.entries(legalities).filter(([, legality]) => {
+                    return legality === 'banned';
+                }),
+            );
+        })
+        .optional(),
     mana_cost: z.string().optional(),
     name: z.string().min(1),
     oracle_text: z.string().optional(),
+    oversized: z.boolean().optional(),
     promo_types: z.array(z.string()).optional(),
     released_at: z.string().optional(),
+    reprint: z.boolean().optional(),
     scryfall_uri: z.string(),
     set: z.string(),
     set_name: z.string(),
     set_type: z.string(),
+    textless: z.boolean().optional(),
     type_line: z.string().optional(),
 });
 
 export type ScryfallCard = z.infer<typeof scryfallCardSchema>;
 
-// Objects in the daily file that are not cards anybody could put in a deck. A
-// reversible card is a second object for a card that is also in the file under
-// its usual name
-const NOT_CARDS = new Set([
-    'art_series',
-    'double_faced_token',
-    'emblem',
-    'front_card',
-    'reversible_card',
-    'token',
-]);
-
 const PLAYTEST_SETS = new Set(['ounk', 'unk']);
 
-const isPlaytest = (card: ScryfallCard) => {
+export const isPlaytest = (card: ScryfallCard) => {
     return (
         PLAYTEST_SETS.has(card.set) ||
         (card.promo_types ?? []).includes('playtest')
@@ -98,6 +101,17 @@ export const spamReason = (card: ScryfallCard) => {
         : null;
 };
 
+// a card with one picture for all of its faces has no back
+export const imagesOf = (card: ScryfallCard) => {
+    const [front, back] = card.card_faces ?? [];
+    return card.image_uris === undefined
+        ? {
+              back: back?.image_uris?.grid ?? null,
+              front: front?.image_uris?.grid ?? null,
+          }
+        : { back: null, front: card.image_uris.grid };
+};
+
 export const toRow = (
     card: ScryfallCard,
     seenAt: Date,
@@ -111,9 +125,8 @@ export const toRow = (
             })
             .join(' // ');
     };
-    const oneImage = card.image_uris !== undefined;
     return {
-        back: oneImage ? null : (faces[1]?.image_uris?.grid ?? null),
+        ...imagesOf(card),
         banned_in: Object.entries(card.legalities ?? {})
             .filter(([, legality]) => {
                 return legality === 'banned';
@@ -130,7 +143,6 @@ export const toRow = (
         face_names: faces.map((face) => {
             return normalizeName(face.name);
         }),
-        front: card.image_uris?.grid ?? faces[0]?.image_uris?.grid ?? null,
         mana_value: card.cmc ?? 0,
         name: card.name,
         search_name: normalizeName(card.name),
@@ -152,11 +164,9 @@ export const toRow = (
 
 // Scryfall made the daily file at this time, so a card seen earlier than this
 // was not in it
-const CATALOG_KEY = 'catalog_updated_at';
-// when the site last read the file successfully
-const REFRESHED_KEY = 'catalog_refreshed_at';
+export const CATALOG_KEY = 'catalog_updated_at';
 
-const readSetting = async (database: AnyDatabase, key: string) => {
+export const readSetting = async (database: AnyDatabase, key: string) => {
     const row = await database
         .selectFrom('settings')
         .select('value')
@@ -165,7 +175,11 @@ const readSetting = async (database: AnyDatabase, key: string) => {
     return row === undefined ? null : new Date(row.value);
 };
 
-const writeSetting = async (database: AnyDatabase, key: string, at: Date) => {
+export const writeSetting = async (
+    database: AnyDatabase,
+    key: string,
+    at: Date,
+) => {
     await database
         .insertInto('settings')
         .values({ key, value: at.toISOString() })
@@ -413,158 +427,4 @@ export const matchNames = async (
             return { suggestion: suggestions.get(text) ?? null, text };
         }),
     };
-};
-
-const HEADERS = {
-    Accept: '*/*',
-    'User-Agent': 'mtg-spoiler-notifier-site/1.0',
-};
-
-const BULK_URL = 'https://api.scryfall.com/bulk-data/default_cards';
-
-// far fewer cards than Scryfall has means that the download was cut short, and
-// using it would mark every missing card as gone
-const FEWEST_CARDS = 25000;
-
-// Several objects can share a name, such as a playtest card named after a card
-// that is printed later. The lowest rank is the one people mean
-const rank = (card: ScryfallCard) => {
-    if (['planar', 'scheme', 'vanguard'].includes(card.layout)) {
-        return 2;
-    }
-    return isPlaytest(card) || card.set_type === 'memorabilia' ? 1 : 0;
-};
-
-const SPECIAL_SETS = new Set(['masterpiece', 'memorabilia', 'promo']);
-const SPECIAL_FRAMES = new Set([
-    'etched',
-    'extendedart',
-    'inverted',
-    'showcase',
-]);
-
-// a decorated or promotional version of a card
-const isSpecial = (card: ScryfallCard) => {
-    return (
-        SPECIAL_SETS.has(card.set_type) ||
-        card.border_color === 'borderless' ||
-        (card.promo_types ?? []).includes('boosterfun') ||
-        (card.frame_effects ?? []).some((effect) => {
-            return SPECIAL_FRAMES.has(effect);
-        })
-    );
-};
-
-// a printing that nobody could hold and read in English, or that has no picture
-const isUnsuitable = (card: ScryfallCard) => {
-    return (
-        card.digital === true ||
-        (card.lang ?? 'en') !== 'en' ||
-        ['missing', 'placeholder'].includes(card.image_status ?? '')
-    );
-};
-
-// How far a printing is from being the one to show for its card. An ordinary
-// printing beats a special one, any printing beats a Universes Beyond one, and
-// an unsuitable one is used only when there is nothing else
-const printingRank = (card: ScryfallCard) => {
-    return (
-        (isUnsuitable(card) ? 4 : 0) +
-        ((card.promo_types ?? []).includes('universesbeyond') ? 2 : 0) +
-        (isSpecial(card) ? 1 : 0)
-    );
-};
-
-const byCollectorNumber = new Intl.Collator('en', { numeric: true });
-
-// Negative when the first object is the better one to show for a name. Among
-// equally good printings that is the oldest, which has the original art
-const comparePrintings = (a: ScryfallCard, b: ScryfallCard) => {
-    return (
-        rank(a) - rank(b) ||
-        printingRank(a) - printingRank(b) ||
-        // a printing without a date sorts after all of the dated ones
-        (a.released_at ?? '9999').localeCompare(b.released_at ?? '9999') ||
-        byCollectorNumber.compare(
-            a.collector_number ?? '',
-            b.collector_number ?? '',
-        )
-    );
-};
-
-// Reads one card for each name from a file that has every printing
-export const readCatalog = async (lines: AsyncIterable<string>) => {
-    const best = new Map<string, ScryfallCard>();
-    let unreadable = 0;
-    for await (const line of lines) {
-        const text = line.trim().replace(/,$/, '');
-        if (!text.startsWith('{')) {
-            continue;
-        }
-        const parsed = scryfallCardSchema.safeParse(JSON.parse(text));
-        if (!parsed.success) {
-            unreadable += 1;
-            continue;
-        }
-        const card = parsed.data;
-        if (NOT_CARDS.has(card.layout)) {
-            continue;
-        }
-        const current = best.get(card.name);
-        if (current === undefined || comparePrintings(card, current) < 0) {
-            best.set(card.name, card);
-        }
-    }
-    return { cards: [...best.values()], unreadable };
-};
-
-// Downloads Scryfall's daily file of every printing of every card
-export const refreshCatalog = async (
-    database: Database,
-    fewestCards = FEWEST_CARDS,
-) => {
-    const about = await fetch(BULK_URL, { headers: HEADERS });
-    if (!about.ok) {
-        throw new Error(`Scryfall answered with status code ${about.status}.`);
-    }
-    const { jsonl_download_uri: downloadURL, updated_at: updatedAt } = z
-        .object({ jsonl_download_uri: z.string(), updated_at: z.string() })
-        .parse(await about.json());
-    const file = await fetch(downloadURL, { headers: HEADERS });
-    if (!file.ok || file.body === null) {
-        throw new Error(`The card file answered with ${file.status}.`);
-    }
-    const { cards, unreadable } = await readCatalog(
-        createInterface({
-            crlfDelay: Infinity,
-            input: Readable.fromWeb(file.body as ReadableStream).pipe(
-                createGunzip(),
-            ),
-        }),
-    );
-    if (cards.length < fewestCards) {
-        throw new Error(
-            `The card file has only ${cards.length} cards, so it was not used.`,
-        );
-    }
-    const catalogAt = new Date(updatedAt);
-    await database.transaction().execute(async (transaction) => {
-        await saveCards(
-            transaction,
-            cards.map((card) => {
-                return toRow(card, catalogAt);
-            }),
-        );
-        await writeSetting(transaction, CATALOG_KEY, catalogAt);
-        await writeSetting(transaction, REFRESHED_KEY, new Date());
-    });
-    return { count: cards.length, unreadable };
-};
-
-export const catalogIsStale = async (database: Database, now: Date) => {
-    const refreshedAt = await readSetting(database, REFRESHED_KEY);
-    const DAY_MS = 24 * 60 * 60 * 1000;
-    return (
-        refreshedAt === null || now.getTime() - refreshedAt.getTime() > DAY_MS
-    );
 };

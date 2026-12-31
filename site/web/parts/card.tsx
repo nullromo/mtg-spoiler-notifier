@@ -92,20 +92,24 @@ export const DeckArt = ({ pictures }: { pictures: Picture[] }) => {
     );
 };
 
-// One card, as large as the space it is given
+// One card, as large as the space it is given. Pointing at it shows it larger,
+// and a printing that is not the one usually shown for its card needs an id for
+// that
 export const CardImage = ({
     card,
+    id = card.name,
     onOpen,
     size,
 }: {
     card: Card;
+    id?: string;
     onOpen?: () => void;
     size: Size;
 }) => {
     const [showBack, setShowBack] = useState(false);
     useEffect(() => {
-        know({ [card.name]: card });
-    }, [card]);
+        know({ [id]: card });
+    }, [card, id]);
     const face = (
         <CardFace
             card={card}
@@ -114,7 +118,7 @@ export const CardImage = ({
         />
     );
     return (
-        <span className='card-image' data-card={card.name}>
+        <span className='card-image' data-card={id}>
             {onOpen === undefined ? (
                 face
             ) : (
