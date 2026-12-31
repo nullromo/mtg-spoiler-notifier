@@ -43,6 +43,8 @@ describe('sorting new cards', () => {
         assert.equal(reason('Arena', { set_type: 'alchemy' }), 'Alchemy card');
         assert.equal(reason('"Big Fish"'), 'Placeholder name');
         assert.equal(reason('"A" // "B"'), 'Placeholder name');
+        assert.equal(reason('Elf // Elf'), 'Same card on both sides');
+        assert.equal(reason('Elf // Elf Lord'), null);
         assert.equal(reason('Real Card'), null);
         assert.equal(reason('Kongming, "Sleeping Dragon"'), null);
         assert.equal(reason('"A" // B'), null);

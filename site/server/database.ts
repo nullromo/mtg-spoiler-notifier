@@ -444,6 +444,14 @@ const migrations = {
             `.execute(database);
         },
     },
+    '0014-same-on-both-sides': {
+        up: async (database: Kysely<unknown>) => {
+            await sql`
+                update arrivals set spam_reason = 'Same card on both sides'
+                where spam_reason is null and card_name ~ ${'^(.+) // \\1$'}
+            `.execute(database);
+        },
+    },
 };
 
 export const connect = (databaseURL: string): Database => {

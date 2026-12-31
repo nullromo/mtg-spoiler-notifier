@@ -9,9 +9,12 @@ import type {
     InboxCard,
     Session,
 } from '../shared/types.ts';
+import { saveCards, toRow } from '../server/cards.ts';
+import { migrate } from '../server/database.ts';
 import { MOST_ADDED } from '../server/limits.ts';
+import { countAll } from '../server/reviews.ts';
 import type { Visitor } from './support.ts';
-import { content, startSite } from './support.ts';
+import { content, createDatabase, scryfallCard, startSite } from './support.ts';
 
 const box = async (person: Visitor, name = 'inbox') => {
     const cards = await person.ok<InboxCard[]>('GET', `/api/boxes/${name}`);
@@ -375,4 +378,34 @@ describe('adding cards to the inbox', async () => {
         await dismiss(full, ['Card 0']);
         assert.equal((await send('Old')).status, 200);
     });
+});
+
+test('cards with the same name on both sides that are in an inbox go to spam', async () => {
+    const database = await createDatabase('0013-added-to-the-inbox');
+    const names = ['Elf // Elf', 'Elf // Elf Lord', 'Ox // Ox', 'Elf'];
+    const inboxStart = new Date('2020-01-01');
+    await sql`
+        insert into users (email, username, password_hash, inbox_start)
+        values ('ana@example.com', 'ana', '', ${inboxStart})
+    `.execute(database);
+    await saveCards(
+        database,
+        names.map((name) => {
+            return toRow(scryfallCard(name), new Date());
+        }),
+    );
+    await sql`
+        insert into arrivals (card_name) select name from cards
+    `.execute(database);
+    await sql`
+        insert into reviews (user_id, card_name, outcome)
+        values (1, 'Ox // Ox', 'dismissed')
+    `.execute(database);
+    await migrate(database);
+    const user = await database
+        .selectFrom('users')
+        .selectAll()
+        .executeTakeFirstOrThrow();
+    const { inbox, spam } = await countAll(database, user);
+    assert.deepEqual({ inbox, spam }, { inbox: 2, spam: 1 });
 });

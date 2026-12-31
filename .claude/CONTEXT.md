@@ -104,9 +104,9 @@ _Avoid_: Feed, queue, notifications
 
 **Spam**:
 The second inbox, holding new cards of kinds that are recognizably not for
-ordinary decks: playtest cards, planechase cards, Alchemy cards, and
-placeholders. Only a kind that can be recognized with certainty goes here;
-anything doubtful goes to the inbox.
+ordinary decks: playtest cards, planechase cards, Alchemy cards, placeholders,
+and promos that have the same card on both sides. Only a kind that can be
+recognized with certainty goes here; anything doubtful goes to the inbox.
 _Avoid_: Filtered, hidden, set aside, junk
 
 **Placeholder**:

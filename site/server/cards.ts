@@ -85,10 +85,17 @@ export const spamReason = (card: ScryfallCard) => {
     if (card.set_type === 'alchemy') {
         return 'Alchemy card';
     }
-    const placeholder = card.name.split(' // ').every((name) => {
+    const names = card.name.split(' // ');
+    const placeholder = names.every((name) => {
         return /^["\u201c].*["\u201d]$/.test(name);
     });
-    return placeholder ? 'Placeholder name' : null;
+    if (placeholder) {
+        return 'Placeholder name';
+    }
+    // a promo of a card that also exists with one side
+    return names.length > 1 && new Set(names).size === 1
+        ? 'Same card on both sides'
+        : null;
 };
 
 export const toRow = (
