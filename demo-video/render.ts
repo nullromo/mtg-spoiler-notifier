@@ -23,7 +23,7 @@ import {
     startSite,
 } from './host.ts';
 import type { Account, Scene } from './seed.ts';
-import { request, seed } from './seed.ts';
+import { deliver, request, seed } from './seed.ts';
 import type { Stage } from './stage/stage.ts';
 import type { Narration, Point, Shot, Timeline } from './timeline.ts';
 import { buildTimeline } from './timeline.ts';
@@ -208,6 +208,22 @@ const film = async (
         }
         return cursor;
     };
+    const arrivals = shot.name === 'phone' ? [...shot.arrivals] : [];
+    // brings a new card into the inbox, and shows it
+    const receive = async (card: string) => {
+        await deliver(site, card);
+        await page.evaluate(() => {
+            stage.comeBack();
+        });
+        await settle();
+        await page.evaluate((name) => {
+            stage.goToCard(name);
+        }, card);
+        await settle();
+        await page.evaluate((name) => {
+            stage.checkCard(name);
+        }, card);
+    };
     const presses = [...(filmed?.presses ?? [])];
     let mouse = { x: -1, y: -1 };
     // Moves on to a moment, and does what the hand does there
@@ -231,6 +247,11 @@ const film = async (
             await moveMouse(cursor);
         }
         let acted = false;
+        while (arrivals[0] !== undefined && arrivals[0].at <= time + 1e-6) {
+            const { card } = arrivals.shift() ?? {};
+            acted = true;
+            await receive(card ?? '');
+        }
         while (presses[0] !== undefined && presses[0].at <= time + 1e-6) {
             const { kind } = presses.shift() ?? {};
             acted = true;

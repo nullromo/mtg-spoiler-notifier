@@ -34,7 +34,8 @@ same time.
 - [stage/](stage) is the page that is filmed. It has the site in a frame, and
   can draw any moment of the video. [render.ts](render.ts) goes through the
   moments, clicks where the cursor is, and takes a picture of each. Time only
-  passes when a picture is taken, so a slow computer makes the same video.
+  passes when a picture is taken, so a slow computer makes the same video. The
+  cards that fly into the phone are delivered to the site as they get there.
 - [soundtrack.py](soundtrack.py) makes the music and the effects, and mixes them
   with [narration/](narration).
 

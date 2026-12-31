@@ -301,6 +301,37 @@ export const stepAnimations = (time: number) => {
         });
 };
 
+// The site looks for new cards when somebody comes back to its page
+export const comeBack = () => {
+    page().dispatchEvent(new Event('visibilitychange'));
+};
+
+const isCardShown = (card: string) => {
+    return all('main img').some((image) => {
+        return image.getAttribute('alt') === card;
+    });
+};
+
+// Goes on to a card that has just come into the inbox. The first one is there
+// right away, and each of the others comes after the one that is shown
+export const goToCard = (card: string) => {
+    if (!isCardShown(card)) {
+        all('button')
+            .find((button) => {
+                return textOf(button) === 'Skip';
+            })
+            ?.click();
+    }
+};
+
+export const checkCard = (card: string) => {
+    if (!isCardShown(card)) {
+        throw new Error(
+            `The inbox does not show ${card} when it gets there. Update goToCard to match the site.`,
+        );
+    }
+};
+
 // whether every picture on the site has arrived
 export const isLoaded = () => {
     return (

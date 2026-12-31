@@ -35,7 +35,23 @@ export const MAIN_DECK = 'Zombie Buffet';
 // The card that the video files and then puts in the deck
 export const STAR = 'Hela, Mistress of Darkness // Dark Tutor';
 
-// The inbox, with the card on top first. These have to be cards that were
+// The cards that come into the inbox while the video shows it, one after
+// another. After the star, the inbox goes back to the first ones, which the
+// video dismisses, so those should not be candidates in the main deck
+export const ARRIVALS = [
+    'Penance Stare',
+    'Shimmering Citadel',
+    'Gargantos, the Endbringer',
+    'Magik, Illyana Rasputin // Darkchild, Demon Uncaged',
+    'Goramou the Coral-Taken',
+    'Ring of Unity',
+    STAR,
+];
+
+// How many of them the video dismisses
+export const DISMISSED = 3;
+
+// Every new card that the video shows. These have to be cards that were
 // previewed lately, so that the set they are from is not out yet
 export const PREVIEWS = [
     STAR,

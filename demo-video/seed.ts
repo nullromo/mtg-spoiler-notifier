@@ -1,5 +1,4 @@
 // Fills a database with an account, its decks, and the cards in its inbox
-import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
 import type { ScryfallCard } from '../site/server/cards.ts';
 import { saveCards, toRow } from '../site/server/cards.ts';
@@ -7,13 +6,14 @@ import { migrate } from '../site/server/database.ts';
 import type { DeckCard, DeckContent } from '../site/shared/types.ts';
 import type { SampleDeck } from './data/decks.ts';
 import {
+    ARRIVALS,
     BASICS,
     CANDIDATES,
     DECKS,
+    DISMISSED,
     MAIN_DECK,
     MAYBEBOARD,
     NOTES,
-    PREVIEWS,
     PRIMER,
     STAR,
     readCards,
@@ -56,6 +56,21 @@ export const request = async (
         body: (text === '' ? null : JSON.parse(text)) as unknown,
         cookie: answer.headers.get('set-cookie')?.split(';')[0] ?? cookie,
     };
+};
+
+// Sends a new card to the site, in the way that the notifier does
+export const deliver = async (site: Site, name: string) => {
+    const card = readCards().find((candidate) => {
+        return candidate.name === name;
+    });
+    await request(
+        site,
+        '',
+        'POST',
+        '/api/deliveries',
+        { card, name },
+        { Authorization: `Bearer ${DELIVERY_TOKEN}` },
+    );
 };
 
 const single = (names: string[]): DeckCard[] => {
@@ -168,17 +183,11 @@ export const seed = async (server: string, scene: Scene): Promise<Account> => {
             return [card.name, card];
         }),
     );
-    for (const name of PREVIEWS) {
-        await request(
-            site,
-            '',
-            'POST',
-            '/api/deliveries',
-            { card: byName.get(name), name },
-            { Authorization: `Bearer ${DELIVERY_TOKEN}` },
-        );
-        // the inbox is in the order of arrival
-        await sleep(5);
+    // The inbox starts out empty, and is filled while it is filmed. After that,
+    // it has the cards that were not filed or dismissed
+    const waiting = scene === 'inbox' ? [] : ARRIVALS.slice(DISMISSED, -1);
+    for (const name of waiting) {
+        await deliver(site, name);
     }
     await request(site, '', 'POST', '/api/sign-up', {
         email: 'zombie_chef@example.com',

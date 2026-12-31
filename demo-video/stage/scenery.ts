@@ -83,6 +83,8 @@ export const addCard = (parent: Element, address: string) => {
 export type Place = {
     opacity?: number;
     scale: number;
+    // around the vertical axis, like the phone
+    sway?: number;
     turn: number;
     x: number;
     y: number;
@@ -92,7 +94,7 @@ export const place = (card: HTMLElement, at: Place) => {
     const opacity = at.opacity ?? 1;
     card.style.opacity = String(opacity);
     card.style.display = opacity <= 0 ? 'none' : '';
-    card.style.transform = `translate(${at.x - 180}px, ${at.y - 251}px) rotate(${at.turn}deg) scale(${at.scale})`;
+    card.style.transform = `translate(${at.x - 180}px, ${at.y - 251}px) perspective(1800px) rotateY(${at.sway ?? 0}deg) rotate(${at.turn}deg) scale(${at.scale})`;
 };
 
 // --- the background ---

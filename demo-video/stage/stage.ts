@@ -3,7 +3,10 @@
 import type { Point, Shot, Timeline } from '../timeline.ts';
 import {
     addDevice,
+    checkCard,
+    comeBack,
     drawCursor,
+    goToCard,
     isLoaded,
     moveCamera,
     scrollSite,
@@ -126,13 +129,20 @@ const intro = (shot: ShotOf<'intro'>): Draw => {
 
 const PHONE = { x: 1335, y: 500 };
 
+// A card that is as large as the one on the phone, and in the same place. The
+// site moves it up when there is a message below it
+const ON_PHONE = { messageY: 495, scale: 1.12, y: 531 };
+
+// how long a new card takes to get to the phone
+const FLIGHT = 0.55;
+
 const phone = (shot: ShotOf<'phone'>): Draw => {
     const random = createRandom(5);
     const front = find('#front');
     const arrivals = shot.arrivals.map(({ at, card }, index) => {
         return {
             // from above or from the right, because the caption is at the left
-            angle: (index % 2 === 0 ? 4.2 : -0.5) + random() * 0.9,
+            angle: (index % 2 === 0 ? 4.5 : -0.5) + random() * 0.9,
             at,
             card: addCard(front, cardPicture(card)),
             turn: (random() - 0.5) * 120,
@@ -157,7 +167,7 @@ const phone = (shot: ShotOf<'phone'>): Draw => {
         const arrived = part(time, shot.from, shot.from + 0.65);
         const leaving = speedUp(part(time, shot.to - 0.38, shot.to));
         const bump = arrivals.reduce((sum, { at }) => {
-            const hit = part(time, at + 0.5, at + 0.72);
+            const hit = part(time, at, at + 0.2);
             return sum + Math.sin(hit * Math.PI) * 0.02;
         }, 0);
         // it stops swaying before anything on it is touched
@@ -171,15 +181,18 @@ const phone = (shot: ShotOf<'phone'>): Draw => {
             `translate(${x}px, ${y}px) perspective(1800px) rotateY(${sway}deg) rotateZ(${turn}deg) scale(${1.13 + bump})`;
 
         arrivals.forEach((arrival) => {
-            const done = part(time, arrival.at, arrival.at + 0.55);
-            const near = glide(done);
-            const seen = done > 0 && done < 1;
+            const { angle, at } = arrival;
+            const done = part(time, at - FLIGHT, at);
+            const near = done ** 2;
+            // the phone shows the same card by the time this one fades
+            const fade = part(time, at, at + 0.07);
             place(arrival.card, {
-                opacity: seen ? 1 - part(done, 0.86, 1) : 0,
-                scale: mix(1.1, 0.35, speedUp(done)),
+                opacity: done > 0 ? 1 - fade : 0,
+                scale: mix(1.35, ON_PHONE.scale, near),
+                sway: sway * near,
                 turn: mix(arrival.turn, 0, near),
-                x: mix(PHONE.x + Math.cos(arrival.angle) * 1250, PHONE.x, near),
-                y: mix(PHONE.y + Math.sin(arrival.angle) * 800, 520, near),
+                x: mix(PHONE.x + Math.cos(angle) * 1250, PHONE.x, near),
+                y: mix(PHONE.y + Math.sin(angle) * 800, ON_PHONE.y, near),
             });
         });
         filed.forEach((copy) => {
@@ -199,10 +212,14 @@ const phone = (shot: ShotOf<'phone'>): Draw => {
             const far = slowDown(done);
             place(flick.card, {
                 opacity: done > 0 && done < 1 ? 1 : 0,
-                scale: 1.12,
+                scale: ON_PHONE.scale,
                 turn: -64 * far,
                 x: mix(PHONE.x, 900, far),
-                y: mix(495, 1500, speedUp(done) * 0.6 + done * 0.4),
+                y: mix(
+                    ON_PHONE.messageY,
+                    1500,
+                    speedUp(done) * 0.6 + done * 0.4,
+                ),
             });
         });
     };
@@ -329,6 +346,9 @@ const cardsOf = (shot: Shot): string[] => {
 };
 
 const stage = {
+    checkCard,
+    comeBack,
+    goToCard,
     isLoaded,
     // Draws one moment, and returns where the cursor is on the screen
     draw: async (time: number): Promise<Point | null> => {

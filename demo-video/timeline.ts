@@ -3,7 +3,7 @@
 // the picture, the music, and the effects with them. Every time is in seconds
 // from the start of the video.
 import type { IntroCard } from './data/decks.ts';
-import { MAIN_DECK, PREVIEWS, STAR } from './data/decks.ts';
+import { ARRIVALS, MAIN_DECK, STAR } from './data/decks.ts';
 import type { CaptionWord, LineID } from './script.ts';
 import { LINES, captionWords } from './script.ts';
 import type { Scene } from './seed.ts';
@@ -94,6 +94,8 @@ export type Shot = ShotBase &
               name: 'outro';
           }
         | {
+              // when each new card gets to the phone, which shows it from then
+              // on
               arrivals: Array<{ at: number; card: string }>;
               filed: number;
               flicks: Array<{ at: number; card: string }>;
@@ -156,6 +158,12 @@ const checkOrder = (shot: Shot) => {
         });
     };
     const steps = {
+        arrivals:
+            shot.name === 'phone'
+                ? shot.arrivals.map(({ at }) => {
+                      return at;
+                  })
+                : [],
         camera: camera.map(({ at }) => {
             return at;
         }),
@@ -249,25 +257,20 @@ export const buildTimeline = (
 
     const makePhone = (from: number): Shot => {
         const inbox = say('inbox', from + 0.35);
-        const arrivals = [
-            'Gargantos, the Endbringer',
-            'Tecton, Malignant Ruin',
-            'The Darkhold',
-            'Magik, Illyana Rasputin // Darkchild, Demon Uncaged',
-            'Calmwater Mentor',
-            'Goramou the Coral-Taken',
-            'Ring of Unity',
-            STAR,
-        ].map((card, index) => {
-            return { at: from + 0.55 + index * 0.2, card };
+        // the last card gets there with the last word, which is "inbox"
+        const first = from + 0.8;
+        const full = (inbox.words.at(-1)?.at ?? inbox.end) + 0.1;
+        const arrivals = ARRIVALS.map((card, index) => {
+            const way = index / (ARRIVALS.length - 1);
+            return { at: first + (full - first) * way, card };
         });
         sound('impact', from, 0.3);
         arrivals.forEach(({ at }, index) => {
-            sound('whoosh', at + 0.07, 0.17, {
+            sound('whoosh', at - 0.43, 0.17, {
                 pan: side(index, 0.5),
                 size: 0.42,
             });
-            sound('pop', at + 0.5, 0.1, { size: 520 + index * 45 });
+            sound('pop', at, 0.12, { size: 520 + index * 45 });
         });
 
         const like = say('like', Math.max(inbox.end + 0.4, from + 3.2));
@@ -292,7 +295,7 @@ export const buildTimeline = (
         );
         const next = say('next', Math.max(dismiss2.at + 0.75, dismiss2.end));
         const flicks = [dismiss1, dismiss2, next].map((line, index) => {
-            return { at: line.at + 0.05, card: PREVIEWS[index + 1] ?? STAR };
+            return { at: line.at + 0.05, card: ARRIVALS[index] ?? STAR };
         });
         const last = flicks.at(-1)?.at ?? 0;
         const to = nextBeat(Math.max(next.end + 0.3, last + 0.85));
@@ -317,10 +320,10 @@ export const buildTimeline = (
             arrivals,
             backgrounds: [
                 { at: from, card: 'Salinae, the Ocean Mother' },
-                { at: from + 2.1, card: STAR },
-                { at: filed, card: PREVIEWS[1] ?? STAR },
+                { at: full, card: STAR },
+                { at: filed, card: ARRIVALS[0] ?? STAR },
                 ...flicks.map(({ at }, index) => {
-                    return { at, card: PREVIEWS[index + 2] ?? STAR };
+                    return { at, card: ARRIVALS[index + 1] ?? STAR };
                 }),
             ],
             captions: {
@@ -340,8 +343,8 @@ export const buildTimeline = (
             site: {
                 camera: [
                     { at: from, ...wide },
-                    { at: inbox.at + 1.2, ...wide },
-                    { at: inbox.end - 0.4, x: 1010, y: 560, zoom: 1.12 },
+                    // the cards fly to where the phone is without the camera
+                    { at: full, ...wide },
                     { at: like.at + 0.2, x: 1010, y: 560, zoom: 1.14 },
                     { at: choose - 0.1, ...wide },
                     { at: choose + 0.5, ...near },
