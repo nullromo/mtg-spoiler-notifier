@@ -117,6 +117,9 @@ The notifier refuses to run with only one of them, because cards found in the
 meantime would not reach the site. See [the site's README](./site/README.md) for
 how it works and how it is deployed.
 
+[`demo-video/`](./demo-video) makes a demo video of the site, and films it again
+every time the site changes.
+
 ## E-mail Credentials
 
 I created a dedicated Gmail account to send e-mails. I personally saved the

@@ -1,0 +1,5 @@
+node_modules/
+narration/lines.json
+data/cards.json
+out/
+.cache/

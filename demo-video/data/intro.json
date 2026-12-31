@@ -1,0 +1,62 @@
+[
+    {
+        "image": "https://cards.scryfall.io/grid/front/d/0/d01fe6e9-49ee-4708-833e-75cd5a9f167c.webp?1783903667",
+        "name": "Improvisation Capstone",
+        "price": 14.54,
+        "set": "Secrets of Strixhaven"
+    },
+    {
+        "image": "https://cards.scryfall.io/grid/front/1/1/11da39d6-cfa6-498d-91b1-11454cc7e5a3.webp?1783905913",
+        "name": "Uthros, Titanic Godcore",
+        "price": 21.69,
+        "set": "Edge of Eternities"
+    },
+    {
+        "image": "https://cards.scryfall.io/grid/front/b/3/b3c2d68d-690b-41e7-99ed-2d20c7e0a9b4.webp?1783904399",
+        "name": "Chronicle of Victory",
+        "price": 25.56,
+        "set": "Lorwyn Eclipsed"
+    },
+    {
+        "image": "https://cards.scryfall.io/grid/front/8/8/88d36c32-d6f9-46e4-9cc8-08e6c0ff05d2.webp?1783904066",
+        "name": "Krang, Utrom Warlord",
+        "price": 31.34,
+        "set": "Teenage Mutant Ninja Turtles"
+    },
+    {
+        "image": "https://cards.scryfall.io/grid/front/3/b/3b087bd4-bbb7-4963-bdb6-0a700ff19a04.webp?1785496942",
+        "name": "Gleaming Splendor",
+        "price": 36.16,
+        "set": "The Hobbit"
+    },
+    {
+        "image": "https://cards.scryfall.io/grid/front/2/0/20bb8c55-4b0b-425f-8201-b54fa2fdde86.webp?1788329228",
+        "name": "The Theorist, Jace Beleren",
+        "price": 39.47,
+        "set": "Reality Fracture"
+    },
+    {
+        "image": "https://cards.scryfall.io/grid/front/3/4/340c5799-4964-44dd-8c48-8f3f3aba5211.webp?1796037924",
+        "name": "Badgermole Cub",
+        "price": 43.96,
+        "set": "Avatar: The Last Airbender"
+    },
+    {
+        "image": "https://cards.scryfall.io/grid/front/7/6/76b039c5-e0a1-410a-954b-52f304e31f7f.webp?1792508419",
+        "name": "Deep Space 9",
+        "price": 50.05,
+        "set": "Star Trek"
+    },
+    {
+        "image": "https://cards.scryfall.io/grid/front/8/7/87f1e69a-6d74-4982-afda-82613637799a.webp?1783902972",
+        "name": "The Mind Stone",
+        "price": 54.6,
+        "set": "Marvel Super Heroes"
+    },
+    {
+        "image": "https://cards.scryfall.io/grid/front/1/9/1982f910-a9bd-4e94-a187-84381b22aacc.webp?1783905342",
+        "name": "The Soul Stone",
+        "price": 97.08,
+        "set": "Marvel's Spider-Man"
+    }
+]

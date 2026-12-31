@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Stage</title>
+        <link href="/stage/stage.css" rel="stylesheet" />
+    </head>
+    <body>
+        <div id="root">
+            <div class="background" id="background-old"></div>
+            <div class="background" id="background"></div>
+            <div id="shade"></div>
+            <canvas height="1080" id="motes" width="1920"></canvas>
+            <div id="behind"></div>
+            <div id="world"></div>
+            <div id="front"></div>
+            <div hidden id="brand">
+                <img alt="" id="logo" src="/stage/logo.svg" />
+                <div id="name">Spoilerpile<span>.com</span></div>
+                <div id="call">Go check it out!</div>
+                <div id="legal">
+                    Spoilerpile is unofficial Fan Content permitted under the
+                    Fan Content Policy. Not approved/endorsed by Wizards.
+                    Portions of the materials used are property of Wizards of
+                    the Coast. ©Wizards of the Coast LLC.
+                </div>
+            </div>
+            <div id="captions"></div>
+            <div id="flash"></div>
+            <div id="black"></div>
+        </div>
+        <script src="/stage/stage.ts" type="module"></script>
+    </body>
+</html>
