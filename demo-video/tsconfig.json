@@ -1,0 +1,9 @@
+{
+    "extends": "../site/tsconfig.json",
+    "compilerOptions": {
+        "types": ["node"],
+        "typeRoots": ["../site/node_modules/@types"]
+    },
+    "include": ["."],
+    "exclude": ["node_modules", "out", ".cache"]
+}

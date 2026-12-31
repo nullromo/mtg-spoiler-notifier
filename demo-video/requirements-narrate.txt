@@ -1,0 +1,4 @@
+-r requirements.txt
+qwen-tts==0.1.1
+torch==2.8.0
+torchaudio==2.8.0

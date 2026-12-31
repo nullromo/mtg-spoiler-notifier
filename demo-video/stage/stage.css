@@ -1,0 +1,328 @@
+@font-face {
+    font-family: Figtree;
+    src: url('/stage/font.woff2') format('woff2');
+    font-weight: 300 900;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 1920px;
+    height: 1080px;
+    margin: 0;
+    overflow: hidden;
+    background: #07090f;
+}
+
+body {
+    color: #ffffff;
+    font-family: Figtree, sans-serif;
+}
+
+/* nothing on the stage may take the clicks that are meant for the site */
+#root,
+#root > * {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+}
+
+#root > #world {
+    overflow: visible;
+    pointer-events: auto;
+    transform-origin: 0 0;
+}
+
+#root > #behind,
+#root > #front {
+    overflow: visible;
+}
+
+[hidden] {
+    display: none;
+}
+
+.background {
+    background-position: center;
+    background-size: cover;
+}
+
+#shade {
+    background:
+        radial-gradient(
+            ellipse 75% 75% at 50% 48%,
+            rgb(7 9 15 / 5%),
+            rgb(7 9 15 / 74%)
+        ),
+        linear-gradient(180deg, rgb(14 26 70 / 22%), rgb(7 9 15 / 40%));
+}
+
+.card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 360px;
+    height: 502px;
+    border-radius: 18px;
+    background-size: 100% 100%;
+    box-shadow: 0 26px 60px rgb(0 0 0 / 60%);
+}
+
+/* the phone and the browser window that the site is shown in */
+
+.device {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 50% 50%;
+}
+
+.phone {
+    width: 414px;
+    height: 868px;
+    padding: 12px;
+    border-radius: 58px;
+    background: #0c0e14;
+    box-shadow:
+        0 0 0 2px #3b4256,
+        0 0 0 5px #11141c,
+        0 60px 120px rgb(0 0 0 / 65%),
+        0 0 140px rgb(60 110 255 / 28%);
+}
+
+.browser {
+    width: 1440px;
+    height: 856px;
+    overflow: hidden;
+    border-radius: 16px;
+    background: #10131b;
+    box-shadow:
+        0 0 0 1.5px #3b4256,
+        0 50px 120px rgb(0 0 0 / 65%),
+        0 0 160px rgb(60 110 255 / 22%);
+}
+
+.bar {
+    display: flex;
+    align-items: center;
+    height: 46px;
+    padding: 0 18px;
+    gap: 9px;
+    background: linear-gradient(#252a38, #1c202c);
+}
+
+.bar i {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #ff5f57;
+}
+
+.bar i:nth-child(2) {
+    background: #febc2e;
+}
+
+.bar i:nth-child(3) {
+    background: #28c840;
+}
+
+.bar b {
+    width: 520px;
+    margin: 0 auto;
+    padding: 5px;
+    border-radius: 9px;
+    background: #0f121a;
+    color: #d5dbea;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    text-align: center;
+    transform: translateX(-32px);
+}
+
+.screen {
+    position: relative;
+    overflow: hidden;
+    background: #f3f5fa;
+}
+
+.phone .screen {
+    width: 390px;
+    height: 844px;
+    border-radius: 46px;
+}
+
+.browser .screen {
+    width: 1440px;
+    height: 810px;
+}
+
+.screen iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.cursor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 5;
+    pointer-events: none;
+    transform-origin: 0 0;
+}
+
+.cursor svg {
+    display: block;
+    width: 34px;
+    height: 42px;
+    filter: drop-shadow(0 3px 5px rgb(0 0 0 / 45%));
+}
+
+.finger {
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+    border: 3px solid rgb(255 255 255 / 95%);
+    border-radius: 50%;
+    background: rgb(31 79 216 / 35%);
+    box-shadow: 0 2px 14px rgb(0 0 0 / 45%);
+    transform-origin: 50% 50%;
+}
+
+.ripple {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 4;
+    border: 4px solid #1f4fd8;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+/* captions */
+
+.caption {
+    position: absolute;
+    font-weight: 850;
+    letter-spacing: -2px;
+    line-height: 1.06;
+}
+
+.caption-left {
+    left: 130px;
+    width: 900px;
+}
+
+.caption-middle {
+    right: 0;
+    left: 0;
+    text-align: center;
+    text-shadow: 0 6px 40px rgb(0 0 0 / 80%);
+}
+
+.caption-pill {
+    top: 962px;
+    right: 0;
+    left: 0;
+    font-weight: 800;
+    letter-spacing: -0.8px;
+    line-height: 1.1;
+    text-align: center;
+}
+
+.caption-pill > div {
+    display: inline-block;
+    padding: 14px 34px 17px;
+    border: 1.5px solid rgb(120 150 255 / 35%);
+    border-radius: 22px;
+    background: rgb(9 12 20 / 90%);
+    box-shadow: 0 18px 50px rgb(0 0 0 / 55%);
+}
+
+.word {
+    display: inline-block;
+    margin-right: 0.24em;
+    transform-origin: 50% 80%;
+}
+
+.word:last-child {
+    margin-right: 0;
+}
+
+.strong,
+#call {
+    color: #ffd95e;
+}
+
+/* the logo at the start and the end */
+
+#logo {
+    position: absolute;
+    top: 180px;
+    left: 810px;
+    width: 300px;
+    height: 300px;
+}
+
+#name {
+    position: absolute;
+    top: 520px;
+    right: 0;
+    left: 0;
+    font-size: 176px;
+    font-weight: 900;
+    letter-spacing: -7px;
+    text-align: center;
+    text-shadow: 0 10px 60px rgb(0 0 0 / 70%);
+}
+
+#name span {
+    color: #7ea3ff;
+}
+
+#call {
+    position: absolute;
+    top: 748px;
+    right: 0;
+    left: 0;
+    font-size: 84px;
+    font-weight: 850;
+    letter-spacing: -2px;
+    line-height: 1.06;
+    opacity: 0;
+    text-align: center;
+    text-shadow: 0 6px 40px rgb(0 0 0 / 80%);
+}
+
+#legal {
+    position: absolute;
+    right: 330px;
+    bottom: 26px;
+    left: 330px;
+    padding: 11px 22px;
+    border-radius: 16px;
+    background: rgb(7 9 15 / 78%);
+    color: rgb(255 255 255 / 82%);
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.35;
+    opacity: 0;
+    text-align: center;
+}
+
+#flash {
+    background: #ffffff;
+    opacity: 0;
+}
+
+#black {
+    background: #000000;
+    opacity: 0;
+}

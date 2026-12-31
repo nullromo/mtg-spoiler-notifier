@@ -1,0 +1,27 @@
+{
+    "name": "spoilerpile-demo-video",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Films the site and puts the demo video together.",
+    "license": "MIT",
+    "type": "module",
+    "engines": {
+        "node": ">=22.18"
+    },
+    "scripts": {
+        "format": "prettier --write .",
+        "format-check": "prettier --check .",
+        "lint": "../site/node_modules/.bin/eslint .",
+        "render": "node render.ts",
+        "typecheck": "../site/node_modules/.bin/tsc --noEmit",
+        "update-cards": "node updateCards.ts"
+    },
+    "dependencies": {
+        "pg": "8.23.1",
+        "playwright": "1.66.1"
+    },
+    "devDependencies": {
+        "@types/pg": "8.23.1",
+        "prettier": "3.10.3"
+    }
+}
