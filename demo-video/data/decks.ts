@@ -19,7 +19,8 @@ export type SampleDeck = {
     spells: string[];
 };
 
-export type IntroCard = {
+// A card that is only shown for its looks
+export type ShownCard = {
     image: string;
     name: string;
     // in dollars, on the day that the card was picked
@@ -27,70 +28,58 @@ export type IntroCard = {
     set: string;
 };
 
+// The cards that updateCards.ts picks. The intro, the outro, and the new cards
+// do not have any card in common
+export type Picks = {
+    // the cards that come into the inbox, one after another. The last one is
+    // the star, which the video files and then puts in the deck. After it, the
+    // inbox goes back to the first ones, which the video dismisses
+    arrivals: string[];
+    // new cards that wait beside a deck, by the name of the deck
+    candidates: Record<string, string[]>;
+    // the decks that the star is filed under
+    filedUnder: string[];
+    intro: ShownCard[];
+    outro: ShownCard[];
+};
+
 export const DECKS = read('decks.json') as SampleDeck[];
 
 // The deck that the video opens. Its color for the cards is blue and black
 export const MAIN_DECK = 'Zombie Buffet';
 
-// The card that the video files and then puts in the deck
-export const STAR = 'Hela, Mistress of Darkness // Dark Tutor';
-
-// The cards that come into the inbox while the video shows it, one after
-// another. After the star, the inbox goes back to the first ones, which the
-// video dismisses, so those should not be candidates in the main deck
-export const ARRIVALS = [
-    'Penance Stare',
-    'Shimmering Citadel',
-    'Gargantos, the Endbringer',
-    'Magik, Illyana Rasputin // Darkchild, Demon Uncaged',
-    'Goramou the Coral-Taken',
-    'Ring of Unity',
-    STAR,
+// The decks that the star can be filed under, with the ones to use first
+export const HOMES = [
+    MAIN_DECK,
+    "Devil's Bargain",
+    'Graveyard Shift',
+    'Something in the Water',
+    'Bolt the Bird',
 ];
 
-// How many of them the video dismisses
+// How many of the cards that come into the inbox the video dismisses
 export const DISMISSED = 3;
 
-// Every new card that the video shows. These have to be cards that were
-// previewed lately, so that the set they are from is not out yet
-export const PREVIEWS = [
-    STAR,
-    'Penance Stare',
-    'Shimmering Citadel',
-    'Abyssal Lotus',
-    'Salinae, the Ocean Mother',
-    'Magik, Illyana Rasputin // Darkchild, Demon Uncaged',
-    'Tecton, Malignant Ruin',
-    'The Darkhold',
-    'Ring of Unity',
-    'Goramou the Coral-Taken',
-    'Rise from the Nether',
-    'Calmwater Mentor',
-    'Gargantos, the Endbringer',
-    "Hela's Arcanum",
-    'Temple of Khonshu',
-];
+export const PICKS = read('picks.json') as Picks;
 
-export const CANDIDATES: Record<string, string[]> = {
-    'Choir Practice': ['Calmwater Mentor', 'Penance Stare'],
-    "Devil's Bargain": [
-        'Magik, Illyana Rasputin // Darkchild, Demon Uncaged',
-        'The Darkhold',
-    ],
-    'Dragon Problems': ['Goramou the Coral-Taken'],
-    'Goblins, Obviously': ['Rise from the Nether'],
-    'Something in the Water': ['Salinae, the Ocean Mother'],
-    [MAIN_DECK]: ['The Darkhold', 'Tecton, Malignant Ruin', 'Abyssal Lotus'],
+export const STAR = PICKS.arrivals.at(-1) ?? '';
+
+// Its art is blue. It is only shown blurred, as a background
+export const BACKDROP = 'Salinae, the Ocean Mother';
+
+const frontOf = (name: string) => {
+    return name.split(' // ')[0] ?? name;
 };
 
 export const MAYBEBOARD = ['Rooftop Storm', 'Ghoulcaller Gisa'];
 
 export const NOTES = `Needs one more board wipe
 Cut a tapped land for Watery Grave?
-Try Hela at the next game night
+Try ${frontOf(STAR).split(',')[0]} at the next game night
 Ask Sam about trading for The One Ring`;
 
-export const PRIMER = `# How this pile works
+export const primerOf = (star: string) => {
+    return `# How this pile works
 
 Fill the graveyard, bring everything back, and let [[The Scarab God]] turn the leftovers into 4/4s.
 
@@ -102,9 +91,10 @@ Fill the graveyard, bring everything back, and let [[The Scarab God]] turn the l
 
 ## Cards to watch
 
-- [[Hela, Mistress of Darkness]] makes a crowd of Zombies every time somebody loses life.
+- [[${frontOf(star)}]] was just spoiled, and already has a spot.
 - [[Rhystic Study]] keeps the hand full while the board rots.
 `;
+};
 
 export const BASICS: Record<Color, string> = {
     B: 'Swamp',
@@ -115,8 +105,9 @@ export const BASICS: Record<Color, string> = {
 };
 
 // every card that the site has to know about
-export const neededNames = () => {
-    const linked = [...PRIMER.matchAll(/\[\[(.+?)\]\]/g)].map((match) => {
+export const neededNames = ({ arrivals, candidates }: Picks) => {
+    const primer = primerOf(arrivals.at(-1) ?? '');
+    const linked = [...primer.matchAll(/\[\[(.+?)\]\]/g)].map((match) => {
         return match[1] ?? '';
     });
     return new Set([
@@ -129,7 +120,9 @@ export const neededNames = () => {
                 ...deck.lands,
             ];
         }),
-        ...PREVIEWS,
+        ...arrivals,
+        ...Object.values(candidates).flat(),
+        BACKDROP,
         ...MAYBEBOARD,
         ...Object.values(BASICS),
         ...linked,
@@ -138,8 +131,4 @@ export const neededNames = () => {
 
 export const readCards = () => {
     return read('cards.json') as ScryfallCard[];
-};
-
-export const readIntro = () => {
-    return read('intro.json') as IntroCard[];
 };

@@ -6,15 +6,14 @@ import { migrate } from '../site/server/database.ts';
 import type { DeckCard, DeckContent } from '../site/shared/types.ts';
 import type { SampleDeck } from './data/decks.ts';
 import {
-    ARRIVALS,
     BASICS,
-    CANDIDATES,
     DECKS,
     DISMISSED,
     MAIN_DECK,
     MAYBEBOARD,
     NOTES,
-    PRIMER,
+    PICKS,
+    primerOf,
     STAR,
     readCards,
 } from './data/decks.ts';
@@ -130,7 +129,7 @@ const contentOf = (
         name: deck.name,
         notes: main ? NOTES : '',
         pictures: [],
-        primer: main ? PRIMER : '',
+        primer: main ? primerOf(STAR) : '',
         sections: [
             {
                 cards: single(inDeck ? [...creatures, STAR] : creatures),
@@ -185,7 +184,8 @@ export const seed = async (server: string, scene: Scene): Promise<Account> => {
     );
     // The inbox starts out empty, and is filled while it is filmed. After that,
     // it has the cards that were not filed or dismissed
-    const waiting = scene === 'inbox' ? [] : ARRIVALS.slice(DISMISSED, -1);
+    const waiting =
+        scene === 'inbox' ? [] : PICKS.arrivals.slice(DISMISSED, -1);
     for (const name of waiting) {
         await deliver(site, name);
     }
@@ -200,12 +200,13 @@ export const seed = async (server: string, scene: Scene): Promise<Account> => {
     });
     let deckID = '';
     for (const deck of DECKS) {
-        const candidates = CANDIDATES[deck.name] ?? [];
+        const candidates = PICKS.candidates[deck.name] ?? [];
+        const isFiled =
+            scene !== 'inbox' &&
+            PICKS.filedUnder.includes(deck.name) &&
+            !(scene === 'inDeck' && deck.name === MAIN_DECK);
         const { body } = await request(site, cookie, 'POST', '/api/decks', {
-            candidates:
-                deck.name === MAIN_DECK && scene === 'candidate'
-                    ? [STAR, ...candidates]
-                    : candidates,
+            candidates: isFiled ? [STAR, ...candidates] : candidates,
             content: contentOf(deck, byName, scene),
         });
         if (deck.name === MAIN_DECK) {

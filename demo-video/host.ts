@@ -14,7 +14,7 @@ import pg from 'pg';
 import { createApp } from '../site/server/app.ts';
 import { connect } from '../site/server/database.ts';
 import type { Mail } from '../site/server/mail.ts';
-import { readCards, readIntro } from './data/decks.ts';
+import { PICKS, readCards } from './data/decks.ts';
 
 const ROOT = import.meta.dirname;
 const PICTURES = path.join(ROOT, '.cache', 'pictures');
@@ -116,7 +116,7 @@ export const readPicture = async (url: string) => {
 // where the picture of each card that the video needs is
 const readAddresses = () => {
     const pictures = new Map(
-        readIntro().map((card) => {
+        [...PICKS.intro, ...PICKS.outro].map((card) => {
             return [card.name, card.image];
         }),
     );

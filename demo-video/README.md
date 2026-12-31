@@ -18,6 +18,7 @@ Node 22.18 or newer, Docker, ffmpeg, and Python with the packages in
 npm ci
 npx playwright install --only-shell chromium
 pip install -r requirements.txt
+npm run update-cards                # picks the newest cards
 npm run render                      # writes out/spoilerpile-demo.mp4
 npm run render -- --at 3,12.5       # only pictures of these moments
 ```
@@ -46,12 +47,23 @@ gets another name, the run stops and says what is missing, and the target in
 `timeline.ts` has to be changed. At the end, the run checks that the card was
 filed, that the others were dismissed, and that the deck was saved.
 
-## Changing the cards
+## The cards
 
-`npm run update-cards` downloads the current cards from Scryfall. The intro gets
-the most expensive card of each of the 10 newest sets, in its ordinary printing.
-At least one of them is a land. The cards in the inbox and the decks are picked
-by hand in [data/decks.ts](data/decks.ts) and `data/decks.json`.
+`npm run update-cards` downloads the current cards from Scryfall and picks the
+ones that the video shows. No card is in more than one part of the video:
+
+- The intro has the most expensive card of each of the 10 newest sets, in its
+  ordinary printing. At least one of them is a land.
+- The outro has the next most expensive card of each of those sets.
+- The inbox has cards that were previewed lately, from as many sets as there
+  are. When there are not enough of them, it also has cards from the newest set.
+  The last card that comes in is the most expensive new creature that fits the
+  deck in the video. It is the one that gets filed, waits beside the deck, and
+  is dragged into it.
+
+The workflow does this before it films. The picks are stored in
+`data/picks.json`, for when Scryfall cannot be reached. The decks are written by
+hand in [data/decks.ts](data/decks.ts) and `data/decks.json`.
 
 ## Changing the narrator
 

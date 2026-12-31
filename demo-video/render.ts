@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util';
 import type { Browser } from 'playwright';
 import { chromium } from 'playwright';
 import type { Deck, DeckSummary, InboxCard } from '../site/shared/types.ts';
-import { MAIN_DECK, STAR, readIntro } from './data/decks.ts';
+import { MAIN_DECK, PICKS, STAR } from './data/decks.ts';
 import type { Site } from './host.ts';
 import {
     createDatabase,
@@ -106,7 +106,10 @@ const check = async (part: Part, site: Site, account: Account) => {
         const filed = decks.filter((deck) => {
             return deck.candidates.includes(STAR);
         });
-        expect(filed.length === 3, `the card is in ${filed.length} decks`);
+        expect(
+            filed.length === PICKS.filedUnder.length,
+            `the card is in ${filed.length} decks`,
+        );
         const inbox = (await get('/api/boxes/inbox')) as InboxCard[];
         const gone = part.shot.flicks.every(({ card }) => {
             return !inbox.some(({ name }) => {
@@ -392,7 +395,7 @@ const main = async () => {
     const narration = JSON.parse(
         readFileSync(path.join(ROOT, 'narration/lines.json'), 'utf8'),
     ) as Narration;
-    const timeline = buildTimeline(narration, readIntro());
+    const timeline = buildTimeline(narration, PICKS);
     const stills = options.at?.split(',').map(Number) ?? null;
     if (stills === null) {
         rmSync(OUT, { force: true, recursive: true });

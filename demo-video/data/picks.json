@@ -1,0 +1,173 @@
+{
+    "arrivals": [
+        "Tecton, Malignant Ruin",
+        "Magik, Illyana Rasputin // Darkchild, Demon Uncaged",
+        "Calmwater Mentor",
+        "Ring of Unity",
+        "The Darkhold",
+        "Abyssal Lotus",
+        "Hela, Mistress of Darkness // Dark Tutor"
+    ],
+    "candidates": {
+        "Zombie Buffet": [
+            "Salinae, the Ocean Mother",
+            "Hela's Arcanum"
+        ],
+        "Dragon Problems": [
+            "Salinae, the Ocean Mother",
+            "Goramou the Coral-Taken"
+        ],
+        "Something in the Water": [
+            "Salinae, the Ocean Mother"
+        ],
+        "Goblins, Obviously": [],
+        "Choir Practice": [
+            "Penance Stare"
+        ],
+        "Devil's Bargain": [
+            "Rise from the Nether"
+        ],
+        "Elf Help": [],
+        "Graveyard Shift": [
+            "Salinae, the Ocean Mother",
+            "Hela's Arcanum"
+        ],
+        "Cat Tax": [
+            "Penance Stare"
+        ],
+        "Bolt the Bird": [],
+        "Vampire Weekend": [
+            "Penance Stare",
+            "Rise from the Nether"
+        ]
+    },
+    "filedUnder": [
+        "Zombie Buffet",
+        "Devil's Bargain",
+        "Graveyard Shift"
+    ],
+    "intro": [
+        {
+            "image": "https://cards.scryfall.io/grid/front/d/0/d01fe6e9-49ee-4708-833e-75cd5a9f167c.webp?1783903667",
+            "name": "Improvisation Capstone",
+            "price": 14.7,
+            "set": "Secrets of Strixhaven"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/1/1/11da39d6-cfa6-498d-91b1-11454cc7e5a3.webp?1783905913",
+            "name": "Uthros, Titanic Godcore",
+            "price": 21.68,
+            "set": "Edge of Eternities"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/b/3/b3c2d68d-690b-41e7-99ed-2d20c7e0a9b4.webp?1783904399",
+            "name": "Chronicle of Victory",
+            "price": 25.49,
+            "set": "Lorwyn Eclipsed"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/8/8/88d36c32-d6f9-46e4-9cc8-08e6c0ff05d2.webp?1783904066",
+            "name": "Krang, Utrom Warlord",
+            "price": 31.94,
+            "set": "Teenage Mutant Ninja Turtles"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/3/b/3b087bd4-bbb7-4963-bdb6-0a700ff19a04.webp?1785496942",
+            "name": "Gleaming Splendor",
+            "price": 39.67,
+            "set": "The Hobbit"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/2/0/20bb8c55-4b0b-425f-8201-b54fa2fdde86.webp?1788329228",
+            "name": "The Theorist, Jace Beleren",
+            "price": 40.07,
+            "set": "Reality Fracture"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/3/4/340c5799-4964-44dd-8c48-8f3f3aba5211.webp?1796037924",
+            "name": "Badgermole Cub",
+            "price": 43.71,
+            "set": "Avatar: The Last Airbender"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/7/6/76b039c5-e0a1-410a-954b-52f304e31f7f.webp?1792508419",
+            "name": "Deep Space 9",
+            "price": 48.94,
+            "set": "Star Trek"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/8/7/87f1e69a-6d74-4982-afda-82613637799a.webp?1783902972",
+            "name": "The Mind Stone",
+            "price": 54.22,
+            "set": "Marvel Super Heroes"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/1/9/1982f910-a9bd-4e94-a187-84381b22aacc.webp?1783905342",
+            "name": "The Soul Stone",
+            "price": 97.69,
+            "set": "Marvel's Spider-Man"
+        }
+    ],
+    "outro": [
+        {
+            "image": "https://cards.scryfall.io/grid/front/d/5/d5c53af9-7150-4e78-8771-2de7980aa307.webp?1783905356",
+            "name": "Norman Osborn // Green Goblin",
+            "price": 11.57,
+            "set": "Marvel's Spider-Man"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/7/e/7eb9e83d-515d-4911-a06b-9982200277b2.webp?1783903682",
+            "name": "Emeritus of Woe // Demonic Tutor",
+            "price": 11.82,
+            "set": "Secrets of Strixhaven"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/9/a/9a446cae-e93c-4574-8ffd-7688f9729a8a.webp?1788878191",
+            "name": "Hexhaven Invigorator",
+            "price": 15.22,
+            "set": "Reality Fracture"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/d/1/d19fc127-669e-4264-935a-e5991e6c0964.webp?1792508192",
+            "name": "Mr. Spock, Science Officer",
+            "price": 17.09,
+            "set": "Star Trek"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/e/0/e0c7f566-5351-44e3-a346-b84b0eb10209.webp?1783902926",
+            "name": "Mjölnir, Hammer of Thor",
+            "price": 18.4,
+            "set": "Marvel Super Heroes"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/c/9/c977fb5f-4436-41d0-af68-93b6d05897e5.webp?1784376948",
+            "name": "The Queen of Dale",
+            "price": 20.04,
+            "set": "The Hobbit"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/3/7/37a497b8-e908-4ddc-996e-a8470df72afb.webp?1783904099",
+            "name": "Super Shredder",
+            "price": 20.27,
+            "set": "Teenage Mutant Ninja Turtles"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/6/7/674960ce-ff33-4d5e-a24a-a4582b2e9809.webp?1783904442",
+            "name": "Hexing Squelcher",
+            "price": 24.76,
+            "set": "Lorwyn Eclipsed"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/e/2/e20da6b5-1057-4a28-9e85-07de714e262f.webp?1783904979",
+            "name": "Wan Shi Tong, Librarian",
+            "price": 32.87,
+            "set": "Avatar: The Last Airbender"
+        },
+        {
+            "image": "https://cards.scryfall.io/grid/front/2/0/209c591a-4ab2-4e89-9523-a7b766cf4e51.webp?1783905933",
+            "name": "Ouroboroid",
+            "price": 41.59,
+            "set": "Edge of Eternities"
+        }
+    ]
+}

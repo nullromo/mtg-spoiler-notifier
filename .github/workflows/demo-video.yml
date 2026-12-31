@@ -70,6 +70,11 @@ jobs:
           npm run lint
           npm run format-check
 
+      # Without the newest cards, the video has the ones from this commit
+      - name: Pick the newest cards
+        continue-on-error: true
+        run: npm run update-cards
+
       # card pictures from Scryfall, which do not change
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

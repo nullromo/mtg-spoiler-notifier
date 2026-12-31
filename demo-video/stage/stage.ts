@@ -245,8 +245,8 @@ const outro = (shot: ShotOf<'outro'>): Draw => {
     const count = shot.cards.length;
     const rain = shot.cards.map((card, index) => {
         return {
-            at: shot.gather + index * 0.08,
-            card: addCard(find('#behind'), cardPicture(card)),
+            at: shot.gathers[index] ?? shot.boom,
+            card: addCard(find('#behind'), cardPicture(card.name)),
             out: (index / count) * TURN + 0.2,
             rest: {
                 turn: (random() - 0.5) * 30,
@@ -257,10 +257,11 @@ const outro = (shot: ShotOf<'outro'>): Draw => {
             turn: (random() - 0.5) * 80,
             // where it has fallen to when the pile starts
             reach: 220 + random() * 560,
-            // spread over the width, in an order that does not look like one
+            // Spread over the width, in an order that does not look like one.
+            // Every card has its place as long as 7 does not divide the count
             x:
                 140 +
-                ((index * 4) % count) * (1640 / (count - 1)) +
+                ((index * 7) % count) * (1640 / (count - 1)) +
                 (random() - 0.5) * 90,
             y: -260 - random() * 420,
         };
@@ -271,13 +272,13 @@ const outro = (shot: ShotOf<'outro'>): Draw => {
         let shaking = shakeFrom(time, boom, 0.5) * 22;
         rain.forEach((drop) => {
             const { at, out, reach, rest } = drop;
-            const fall = (reach - drop.y) / (shot.gather - from);
+            const fall = (reach - drop.y) / ((shot.gathers[0] ?? boom) - from);
             const pulled = glide(part(time, at, at + 0.45));
             // it keeps falling while it is pulled to the pile
             const falling = Math.min(time, at + 0.45) - from;
             const spun = drop.turn + drop.spin * (Math.min(time, at) - from);
             let turn = mix(spun, rest.turn, pulled);
-            let scale = mix(0.82, 1.1, pulled);
+            let scale = mix(0.92, 1.1, pulled);
             let x = mix(drop.x, rest.x, pulled);
             let y = mix(drop.y + fall * falling, rest.y, pulled);
             if (time >= boom) {
@@ -327,6 +328,7 @@ const start = (shot: Shot): Draw => {
 const cardsOf = (shot: Shot): string[] => {
     switch (shot.name) {
         case 'intro':
+        case 'outro':
             return shot.cards.map((card) => {
                 return card.name;
             });
@@ -340,8 +342,6 @@ const cardsOf = (shot: Shot): string[] => {
         case 'deck':
         case 'decks':
             return [];
-        case 'outro':
-            return shot.cards;
     }
 };
 

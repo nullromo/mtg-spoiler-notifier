@@ -2,8 +2,8 @@
 // that they belong to, so a new recording of the narrator, or new lines, move
 // the picture, the music, and the effects with them. Every time is in seconds
 // from the start of the video.
-import type { IntroCard } from './data/decks.ts';
-import { ARRIVALS, MAIN_DECK, STAR } from './data/decks.ts';
+import type { Picks, ShownCard } from './data/decks.ts';
+import { BACKDROP, MAIN_DECK } from './data/decks.ts';
 import type { CaptionWord, LineID } from './script.ts';
 import { LINES, captionWords } from './script.ts';
 import type { Scene } from './seed.ts';
@@ -83,14 +83,15 @@ export type Shot = ShotBase &
     (
         | {
               boom: number;
-              cards: IntroCard[];
+              cards: ShownCard[];
               name: 'intro';
           }
         | {
               boom: number;
               callToAction: number;
-              cards: string[];
-              gather: number;
+              cards: ShownCard[];
+              // when each card starts on its way to the pile
+              gathers: number[];
               name: 'outro';
           }
         | {
@@ -185,8 +186,13 @@ const checkOrder = (shot: Shot) => {
 
 export const buildTimeline = (
     narration: Narration,
-    intro: IntroCard[],
+    { arrivals: newCards, filedUnder, intro, outro: lastCards }: Picks,
 ): Timeline => {
+    // a card that comes into the inbox, counted from the last one
+    const recent = (back: number) => {
+        return newCards.at(-1 - back) ?? BACKDROP;
+    };
+    const star = recent(0);
     const lines: SpokenLine[] = [];
     const sounds: Sound[] = [];
 
@@ -238,8 +244,8 @@ export const buildTimeline = (
         sound('rise', to - 0.85, 0.5, { size: 0.9 });
         return {
             backgrounds: [
-                { at: 0, card: STAR },
-                { at: boom, card: 'Salinae, the Ocean Mother' },
+                { at: 0, card: star },
+                { at: boom, card: BACKDROP },
             ],
             boom,
             captions: {
@@ -260,8 +266,8 @@ export const buildTimeline = (
         // the last card gets there with the last word, which is "inbox"
         const first = from + 0.8;
         const full = (inbox.words.at(-1)?.at ?? inbox.end) + 0.1;
-        const arrivals = ARRIVALS.map((card, index) => {
-            const way = index / (ARRIVALS.length - 1);
+        const arrivals = newCards.map((card, index) => {
+            const way = index / (newCards.length - 1);
             return { at: first + (full - first) * way, card };
         });
         sound('impact', from, 0.3);
@@ -277,8 +283,7 @@ export const buildTimeline = (
         const select = say('select', like.end + 0.3);
         // the finger opens the list of decks just as the word is said
         const choose = select.at + 0.05;
-        const picks = ['Zombie Buffet', "Devil's Bargain", 'Graveyard Shift'];
-        const pickAt = picks.map((_name, index) => {
+        const pickAt = filedUnder.map((_name, index) => {
             return choose + 0.64 + index * 0.41;
         });
         const file = choose + 2.2;
@@ -295,7 +300,7 @@ export const buildTimeline = (
         );
         const next = say('next', Math.max(dismiss2.at + 0.75, dismiss2.end));
         const flicks = [dismiss1, dismiss2, next].map((line, index) => {
-            return { at: line.at + 0.05, card: ARRIVALS[index] ?? STAR };
+            return { at: line.at + 0.05, card: newCards[index] ?? star };
         });
         const last = flicks.at(-1)?.at ?? 0;
         const to = nextBeat(Math.max(next.end + 0.3, last + 0.85));
@@ -319,11 +324,11 @@ export const buildTimeline = (
         return {
             arrivals,
             backgrounds: [
-                { at: from, card: 'Salinae, the Ocean Mother' },
-                { at: full, card: STAR },
-                { at: filed, card: ARRIVALS[0] ?? STAR },
+                { at: from, card: BACKDROP },
+                { at: full, card: star },
+                { at: filed, card: newCards[0] ?? star },
                 ...flicks.map(({ at }, index) => {
-                    return { at, card: ARRIVALS[index + 1] ?? STAR };
+                    return { at, card: newCards[index + 1] ?? star };
                 }),
             ],
             captions: {
@@ -365,7 +370,7 @@ export const buildTimeline = (
                     ...pickAt.map((at, index) => {
                         return {
                             from: at - (index === 0 ? 0.5 : 0.34),
-                            target: { pick: picks[index] ?? '' },
+                            target: { pick: filedUnder[index] ?? '' },
                             to: at - 0.08,
                         };
                     }),
@@ -394,7 +399,7 @@ export const buildTimeline = (
                 scene: 'inbox',
                 scrolls: [],
             },
-            star: STAR,
+            star,
             to,
         };
     };
@@ -428,8 +433,8 @@ export const buildTimeline = (
         const sections = { x: 900, y: 440, zoom: 1.22 };
         return {
             backgrounds: [
-                { at: from, card: 'Salinae, the Ocean Mother' },
-                { at: open + 0.05, card: STAR },
+                { at: from, card: BACKDROP },
+                { at: open + 0.05, card: star },
             ],
             captions: {
                 hold: 0.5,
@@ -471,7 +476,7 @@ export const buildTimeline = (
                     },
                     {
                         from: open + 0.4,
-                        target: { candidate: STAR },
+                        target: { candidate: star },
                         to: open + 1.15,
                     },
                     {
@@ -481,7 +486,7 @@ export const buildTimeline = (
                     },
                     {
                         from: edit + 0.1,
-                        target: { candidate: STAR },
+                        target: { candidate: star },
                         to: grab - 0.1,
                     },
                     {
@@ -537,14 +542,11 @@ export const buildTimeline = (
         const notesView = { x: 1370, y: 330, zoom: 1.75 };
         return {
             backgrounds: [
-                { at: from, card: STAR },
-                { at: open + 0.25, card: 'The Darkhold' },
-                {
-                    at: pictures,
-                    card: 'Magik, Illyana Rasputin // Darkchild, Demon Uncaged',
-                },
-                { at: notes.at, card: 'Salinae, the Ocean Mother' },
-                { at: primer, card: 'Gargantos, the Endbringer' },
+                { at: from, card: star },
+                { at: open + 0.25, card: recent(1) },
+                { at: pictures, card: recent(2) },
+                { at: notes.at, card: BACKDROP },
+                { at: primer, card: recent(3) },
             ],
             captions: {
                 hold: 0.35,
@@ -636,34 +638,19 @@ export const buildTimeline = (
     };
 
     const makeOutro = (from: number): Shot => {
-        const cards = [
-            'Goramou the Coral-Taken',
-            'Temple of Khonshu',
-            'Rise from the Nether',
-            'Calmwater Mentor',
-            'Tecton, Malignant Ruin',
-            'Penance Stare',
-            "Hela's Arcanum",
-            'Shimmering Citadel',
-            'Abyssal Lotus',
-            'Ring of Unity',
-            'Magik, Illyana Rasputin // Darkchild, Demon Uncaged',
-            'Gargantos, the Endbringer',
-            'The Darkhold',
-            'Salinae, the Ocean Mother',
-            STAR,
-        ];
         const piling = say('piling', from + 0.2);
         const boom = nextBeat(Math.max(from + 3.5, piling.end + 0.3));
         // the last card of the pile falls just before the logo shows up
-        const gather = boom - 1.8;
+        const gathers = lastCards.map((_card, index) => {
+            return boom - 1.8 + (1.12 * index) / (lastCards.length - 1);
+        });
         const name = say('name', boom);
         const go = say('go', name.end + 0.12);
         const to = Math.max(nextBeat(go.end) + 1.5, boom + 4);
 
         sound('rise', boom - 1.6, 0.5, { size: 1.6 });
-        cards.forEach((_card, index) => {
-            sound('thwack', gather + 0.38 + index * 0.08, 0.2, {
+        gathers.forEach((at, index) => {
+            sound('thwack', at + 0.38, 0.2, {
                 pan: side(index, 0.3),
             });
         });
@@ -671,8 +658,8 @@ export const buildTimeline = (
         sound('chime', boom + 0.05, 0.13);
         return {
             backgrounds: [
-                { at: from, card: 'Gargantos, the Endbringer' },
-                { at: boom, card: 'Salinae, the Ocean Mother' },
+                { at: from, card: recent(3) },
+                { at: boom, card: BACKDROP },
             ],
             boom,
             callToAction: go.at,
@@ -682,9 +669,9 @@ export const buildTimeline = (
                 place: 'pill',
                 size: 66,
             },
-            cards,
+            cards: lastCards,
             from,
-            gather,
+            gathers,
             name: 'outro',
             to,
         };
