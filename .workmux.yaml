@@ -1,0 +1,5 @@
+panes:
+    - command: claude
+      focus: true
+    - command: claude
+      split: horizontal
