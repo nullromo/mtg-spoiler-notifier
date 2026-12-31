@@ -1119,9 +1119,10 @@ nav .nav-end {
     border-bottom: 1px solid var(--line);
 }
 
+/* the first picture is next to the name, and the others are before it */
 .deck-art {
     display: flex;
-    flex-wrap: wrap;
+    flex-flow: row-reverse wrap;
     gap: 4px;
     min-width: 88px;
     min-height: 64px;
@@ -1185,7 +1186,7 @@ nav .nav-end {
         grid-template-areas:
             'art name name'
             'art colors colors'
-            'date date count';
+            'art date count';
         grid-template-columns: var(--art) minmax(0, 1fr) auto;
         align-items: center;
         gap: 4px 12px;
@@ -1222,7 +1223,11 @@ nav .nav-end {
 }
 
 /* names come first on a phone, where several pictures leave no space beside them */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
+    .deck-art {
+        flex-direction: row;
+    }
+
     .deck-list li {
         grid-template-areas:
             'name name count'
