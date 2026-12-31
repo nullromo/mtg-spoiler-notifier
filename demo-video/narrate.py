@@ -1,6 +1,6 @@
 """Records the narrator, and cuts a recording into the lines of script.ts.
 
-    python narrate.py record .cache/take.wav --speaker Aiden --seed 1
+    python narrate.py record .cache/take.wav --speaker Ryan --seed 1
     python narrate.py cut .cache/take.wav
 
 The recording can come from anywhere, such as a person with a microphone. It has
@@ -157,7 +157,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     recorder = commands.add_parser("record")
     recorder.add_argument("file")
-    recorder.add_argument("--speaker", default="Aiden")
+    recorder.add_argument("--speaker", default="Ryan")
     recorder.add_argument("--seed", type=int, default=1)
     commands.add_parser("cut").add_argument("file")
     chosen = parser.parse_args()

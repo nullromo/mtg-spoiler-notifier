@@ -54,14 +54,14 @@ by hand in [data/decks.ts](data/decks.ts) and `data/decks.json`.
 
 ## Changing the narrator
 
-Change the lines in `script.ts`, and record them again. The voice is Aiden from
+Change the lines in `script.ts`, and record them again. The voice is Ryan from
 [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), which runs locally. A
 recording takes several minutes, and needs the packages in
-`requirements-narrate.txt`. Ryan is a more energetic voice, and every seed is a
+`requirements-narrate.txt`. Aiden is another American voice, and every seed is a
 different take:
 
 ```sh
-python narrate.py record .cache/take.wav --speaker Aiden --seed 1
+python narrate.py record .cache/take.wav --speaker Ryan --seed 1
 python narrate.py cut .cache/take.wav
 ```
 
