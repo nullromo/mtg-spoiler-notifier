@@ -920,7 +920,6 @@ nav .nav-end {
 }
 
 .spam-cards label {
-    position: relative;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -933,17 +932,10 @@ nav .nav-end {
 }
 
 .spam-check {
-    position: absolute;
-    top: 6px;
-    left: 6px;
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
-    background: #ffffff;
-    box-shadow: 0 1px 4px rgb(22 24 29 / 40%);
+    gap: 8px;
+    min-height: 38px;
 }
 
 .spam-foot {
