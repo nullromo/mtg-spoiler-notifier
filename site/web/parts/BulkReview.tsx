@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Card } from '../../shared/types.ts';
 import { useAction } from '../hooks.ts';
 import { CardImage } from './card.tsx';
@@ -31,6 +31,7 @@ export const BulkReview = ({
     onMove: (ids: string[]) => Promise<Done>;
 }) => {
     const { busy, error, run } = useAction();
+    const prefix = useId();
     const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
     const [last, setLast] = useState<(Done & { text: string }) | null>(null);
     const ids = items.map((item) => {
@@ -77,8 +78,16 @@ export const BulkReview = ({
                     <div className='spam-cards'>
                         {items.map(({ card, id, note }) => {
                             const on = chosen.has(id);
+                            const checkID = `${prefix}${id}`;
+                            // without htmlFor, the label would press the first
+                            // control in it, which can be the button that turns
+                            // the card over
                             return (
-                                <label className={on ? 'picked' : ''} key={id}>
+                                <label
+                                    className={on ? 'picked' : ''}
+                                    htmlFor={checkID}
+                                    key={id}
+                                >
                                     <CardImage
                                         card={card}
                                         id={id}
@@ -88,6 +97,7 @@ export const BulkReview = ({
                                         <input
                                             aria-label={`Select ${card.name}`}
                                             checked={on}
+                                            id={checkID}
                                             onChange={() => {
                                                 const next = new Set(chosen);
                                                 if (!next.delete(id)) {
@@ -97,8 +107,10 @@ export const BulkReview = ({
                                             }}
                                             type='checkbox'
                                         />
+                                        <span className='muted small'>
+                                            {note}
+                                        </span>
                                     </span>
-                                    <span className='muted small'>{note}</span>
                                 </label>
                             );
                         })}
